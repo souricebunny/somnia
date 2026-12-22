@@ -28,7 +28,7 @@ const glow = new T.PointLight(0xffbda3, 42, 16);
 scene.add(glow);
 const blueFog = new T.FogExp2(0x2d465d, 0.02);
 const darkFog = new T.FogExp2(0x241721, 0.039);
-const still = new T.TextureLoader().load("./night.png", resize);
+const still = new T.TextureLoader().load("./night.jpg", resize);
 still.colorSpace = T.SRGBColorSpace;
 const bedroom = new T.Mesh(
   new T.PlaneGeometry(1, 1),
