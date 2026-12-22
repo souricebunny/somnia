@@ -7,23 +7,17 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
     <meta name="theme-color" content="#030810" />
-    <link rel="preload" as="image" fetchpriority="high" href="./night.jpg" />
+    <link rel="preload" as="image" fetchpriority="high" href="./threshold.jpg" />
     <title>SOMNIA — Survive the Night</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main id="stage">
+    <main id="stage" class="menu">
       <div id="shade"></div>
       <div id="panic"></div>
       <div id="flash"></div>
       <header>
-        <div id="brand">
-          <svg viewBox="0 0 70 32">
-            <path
-              d="M1 16 Q35 -11 69 16 Q35 43 1 16Z M24 16a11 11 0 1 0 22 0a11 11 0 1 0 -22 0 M35 5v22"
-            />
-          </svg>
-        </div>
+        <div id="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M21 2A14 14 0 1 0 30 21 14 14 0 0 1 21 2Z"/><path d="m24 6 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/></svg>2:13 AM</div>
         <div id="hud" hidden>
           <span id="clock"></span>
           <div id="level"></div>
@@ -35,37 +29,36 @@
               <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
             </svg>
           </button>
-          <button id="help" aria-label="How to play">?</button>
-          <button id="pause" aria-label="Pause" hidden>Ⅱ</button>
+          <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
         </div>
       </header>
       <section id="home">
-        <div class="eyebrow"><i></i> SURVIVE THE NIGHT</div>
-        <h1>SOMNIA</h1>
-        <p>Keep your heart steady. Make it to dawn.</p>
-        <button class="primary" id="start"><b>▶</b> Fall asleep</button>
-        <button id="guide">How to play <span>↗</span></button>
+        <h1><img src="./somnia.svg" alt="SOMNIA"/></h1>
+        <p aria-live="polite"></p>
+        <div id="entry">
+          <button class="primary" id="start">
+            <svg viewBox="0 0 34 34" aria-hidden="true"><path d="M15 22a7 7 0 1 1-3-3L28 3l4 4-3 3-2-2-3 3 2 2-3 3-3-3Z"/><circle cx="7" cy="27" r="1.6"/></svg>
+            Begin nightmare
+          </button>
+          <nav id="modes" aria-label="Game mode">
+            <button>Survival</button>
+            <button>Endless</button>
+            <button>Daily</button>
+          </nav>
+        </div>
       </section>
       <footer id="foot">
-        <div class="choice">
-          <button id="prev" aria-label="Previous mode">‹</button>
-          <div><small>GAME MODE</small><strong id="mode">Survival</strong></div>
-          <button id="next" aria-label="Next mode">›</button>
-        </div>
-        <div class="best">
-          <small>PERSONAL BEST</small><strong id="best">—</strong>
-        </div>
+        <button id="guide"><svg viewBox="0 0 30 24"><path d="M15 5Q9 1 2 3V20Q9 18 15 22 21 18 28 20V3Q21 1 15 5V22 M6 8l5 1m-5 4 5 1m8-5 5-1m-5 6 5-1"/></svg>How to play</button>
+        <div class="best"><small>Best run</small><strong id="best">—</strong></div>
       </footer>
+      <div id="pulse" aria-label="Heart rate">
+        <svg viewBox="0 0 108 32" aria-hidden="true">
+          <path id="ecg" d="M-108 17h18q4-8 8 0h9l4 5 5-21 6 30 5-16 3 2h10q6-11 12 0H0h18q4-8 8 0h9l4 5 5-21 6 30 5-16 3 2h10q6-11 12 0H108"/>
+        </svg>
+        <span id="bpm">72</span> BPM
+        <div id="meter"><div></div><span>60</span><span>120</span><span>180</span></div>
+      </div>
       <div id="play" hidden>
-        <div id="pulse">
-          <svg viewBox="0 0 88 32">
-            <path d="M0 17h24l5-6 6 10 6-20 7 29 6-17 4 4h30" /></svg
-          ><span id="bpm"></span> BPM
-          <div id="meter">
-            <div></div>
-            <span>60</span><span>120</span><span>180</span>
-          </div>
-        </div>
         <div id="chapter"></div>
         <div id="target" hidden>
           <div id="ring"></div>

@@ -62,7 +62,7 @@ let closeCalls = 0,
   unexpected = false,
   dying = false,
   lastPress = -2;
-const speed = () => 1 + Math.min(0.36, round * 0.07);
+const speed = () => (stage === 3 || cover ? 1 : t < 0 ? 1.12 : 1.17 + 0.1 * ramp(t, 4, 23)) + Math.min(0.24, round * 0.06);
 const dreamClock = () =>
   stage === 3
     ? 55 + Math.min(14.9, t * 0.75)
@@ -102,19 +102,19 @@ function result(seconds) {
 }
 function select(delta) {
   mode = (mode + delta + 3) % 3;
-  $("mode").textContent = modes[mode];
+  modeButtons.forEach((el,i)=>el.setAttribute("aria-pressed",String(i===mode)));
   $("best").textContent = memory[key()]
     ? result(memory[key()]) + " · " + (memory[key() + "score"] || 0)
     : "—";
   $("home").querySelector("p").textContent = [
-    "Keep your heart steady. Make it to dawn.",
-    "Survive repeating nights at increasing speed.",
-    "One shared nightmare each day. Beat your best.",
+    "Stay below 180 BPM until dawn.",
+    "Each night comes faster. How long can you last?",
+    "One nightmare for everyone. A new one at midnight.",
   ][mode];
 }
+const modeButtons=[...$("modes").children];
+modeButtons.forEach((button,index)=>button.onclick=()=>select(index-mode));
 select(0);
-$("prev").onclick = () => select(-1);
-$("next").onclick = () => select(1);
 function icon() {
   $("waves").setAttribute(
     "d",
@@ -141,7 +141,7 @@ function modal(title, body, label, callback, secondary) {
     '<button class="primary" id="accept">' +
     label +
     "</button>" +
-    (secondary ? '<button id="back">Back to bedroom</button>' : "");
+    (secondary ? '<button id="back">Main menu</button>' : "");
   $("accept").onclick = callback;
   if (secondary) $("back").onclick = home;
   $("accept").focus({ preventScroll: true });
@@ -171,7 +171,7 @@ function guide() {
     },
   );
 }
-$("help").onclick = $("guide").onclick = guide;
+$("guide").onclick = guide;
 function pause() {
   if (!playing) return;
   paused = !paused;
@@ -194,7 +194,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && playing && !paused) pause();
 });
 function ui(active) {
-  for (const id of ["home", "foot", "brand", "help", "shade"])
+  $("stage").classList.toggle("menu",!active);
+  for (const id of ["home", "foot", "brand", "shade"])
     $(id).hidden = active;
   for (const id of ["play", "hud", "pause"]) $(id).hidden = !active;
   $("overlay").hidden = true;
@@ -209,6 +210,8 @@ function home() {
   impact = 0;
   breathing = 0;
   $("panic").style.opacity = 0;
+  hp=72;
+  updatePulse();
   ui(false);
   select(0);
   sound(false);
@@ -241,11 +244,14 @@ function start() {
   dying = false;
   saved = closeCalls = fragments = shields = 0;
   hp = 72;
+  updatePulse();
   success = attempts = streak = panic = run = round = 0;
   playing = true;
   paused = false;
   ui(true);
   change(2);
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    $("stage").animate([{clipPath:"inset(50% 0)"},{clipPath:"inset(0 0)"}],{duration:590,easing:"cubic-bezier(.5,0,.23,1)"});
 }
 $("start").onclick = start;
 function cut() {
@@ -380,7 +386,7 @@ function msg(text) {
 }
 function hint(text) {
   if ($("hint").textContent !== text)
-    $("hint").innerHTML = text ? "<span>" + text + "</span>" : "";
+    $("hint").innerHTML = text ? "<span>" + text.replace(/Space|←|→/g,key=>"<kbd>"+key+"</kbd>") + "</span>" : "";
 }
 function harm(amount) {
   hp += amount;
@@ -691,6 +697,10 @@ function travel(step) {
   let instruction = "";
   if (event) {
     const left = event.at - t;
+    if(left < .25 && !event.passed){
+      event.passed=true;
+      cue("flyby",event.jump?0:Math.sign(event.blocked[0]-lane)*.86);
+    }
     if (event.jump) {
       const jumpNow = left <= 1.03;
       instruction = event.done
@@ -708,7 +718,7 @@ function travel(step) {
       const destination = options.sort(
         (a, b) => Math.abs(a - lane) - Math.abs(b - lane),
       )[0];
-      const direction = destination < lane ? "← Left" : "Right →";
+      const direction = destination < lane ? "← Left" : "→ Right";
       const count = Math.abs(destination - lane) === 2 ? " twice" : "";
       instruction = (touch ? "Swipe " : "Move ") + direction + count;
       $("hint").dataset.state = "danger";
@@ -804,13 +814,7 @@ function update(dt) {
   $("level").textContent = dawn
     ? "Dawn"
     : titles[stage] + " · " + points + " pts";
-  $("bpm").textContent = Math.min(180, Math.ceil(hp));
-  $("pulse").style.setProperty(
-    "--position",
-    Math.min(100, (hp - 60) / 1.2) + "%",
-  );
-  $("pulse").classList.toggle("high", hp >= 145);
-  $("pulse").style.setProperty("--beat", 60 / hp + "s");
+  updatePulse();
   $("stash").textContent =
     (shields ? "✦ " + shields + "   " : "") +
     "◆".repeat(fragments) +
@@ -875,7 +879,7 @@ function frame(now) {
       pulse: hp,
       blink,
       cover,
-      distance: event ? (event.at - t) * (stage === 1 ? 21 : 13) : -1,
+      distance: event ? (event.at - t) * (stage === 1 ? 30 : 18) : -1,
       leap: Math.min(1, Math.sin((jump / 0.9) * Math.PI) * 1.65) * 2.55,
       impact,
       threat,
@@ -886,3 +890,13 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+function updatePulse(){
+  $("bpm").textContent = Math.min(180, Math.ceil(hp));
+  $("pulse").style.setProperty(
+    "--position",
+    Math.min(100, (hp - 60) / 1.2) + "%",
+  );
+  $("pulse").classList.toggle("high", hp >= 145);
+  $("pulse").style.setProperty("--beat", 60 / hp + "s");
+}

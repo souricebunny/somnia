@@ -1,6 +1,6 @@
 # [Play SOMNIA](https://somnia-ruhiii.pages.dev/)
 
-Wake in Hotel 213. Run from the Witness across a collapsing lobby, fall through a shaft into endless blue sky, and fight sleep paralysis when the creature follows you home. Keep your simulated pulse below 180 BPM.
+Experience a first-person nightmare in Hotel 213. Run from the Witness across a collapsing lobby, fall through a shaft into endless blue sky, and fight sleep paralysis when the creature follows you home. Keep your simulated pulse below 180 BPM.
 
 
 | Action | Keyboard | Touch |
@@ -19,4 +19,4 @@ The Witness uses an online Markov model. It learns the next safe lane you choose
 
 Use Node.js 22.12+ and run `npm ci` followed by `npm run dev`. For static hosting run `npm run build -- --base=./` and serve `dist/`.
 
-The bedroom views, sky and porcelain mask use AI-generated artwork. Three.js renders the procedural architecture, articulated Witness, dynamic shadows and full-screen lens effects. Web Audio synthesizes the adaptive soundtrack, spatial cues, heartbeat and attack stingers in real time.
+The bedroom views, sky, hotel surface textures and porcelain mask use AI-generated artwork. Three.js renders the procedural architecture, articulated Witness, dynamic shadows and full-screen lens effects. Web Audio synthesizes the adaptive soundtrack, spatial cues, heartbeat and attack stingers in real time.

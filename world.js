@@ -1,5 +1,5 @@
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { dreamer } from "./dreamer.js";
+
 import { creature, tendon } from "./witness.js";
 import { film } from "./film.js";
 import * as T from "three";
@@ -29,8 +29,8 @@ scene.add(
 const glow = new T.PointLight(0xffbda3, 42, 16);
 scene.add(glow);
 
-const darkFog = new T.FogExp2(0x171423, 0.031);
-const still = new T.TextureLoader().load("./night.jpg", resize);
+const darkFog = new T.FogExp2(0x111c25, 0.034);
+const still = new T.TextureLoader().load("./threshold.jpg", resize);
 still.colorSpace = T.SRGBColorSpace;
 const bedroom = new T.Mesh(
   new T.PlaneGeometry(1, 1),
@@ -38,9 +38,7 @@ const bedroom = new T.Mesh(
 );
 room.add(bedroom);
 bedroom.position.z = -12;
-let aspect,
-  portrait,
-  offset = 0;
+let aspect,portrait;
 function resize() {
   aspect = innerWidth / innerHeight;
   portrait = aspect < 0.8;
@@ -59,7 +57,7 @@ function resize() {
   const height = 24 * Math.tan((camera.fov * Math.PI) / 360);
   const scale = Math.max(aspect / ratio, 1) * 1.045;
   bedroom.scale.set(height * scale * ratio, height * scale, 1);
-  offset = -height * (scale * ratio - aspect) * 0.31;
+
 }
 addEventListener("resize", resize);
 resize();
@@ -147,8 +145,7 @@ function wires(group, parts, material) {
   parts.forEach((g) => g.dispose());
   return mesh;
 }
-const hero = dreamer();
-scene.add(hero.root, hero.shadow);
+
 const follow = new T.PointLight(0xffe9cc, 18, 9);
 scene.add(follow);
 const sky = imageMap("sky");
@@ -198,20 +195,24 @@ tube.position.z = -17;
 shaft.add(tube);
 fall.add(shaft);
 const awake = imageMap("awake");
+const wakingRoom=new T.MeshBasicMaterial({map:awake});
+const threshold=bedroom.material;
+const doorTime={value:0};
+// Disturb the flooded reflection only below the elevator sill.
+threshold.onBeforeCompile=shader=>{
+ shader.uniforms.doorTime=doorTime;
+ shader.fragmentShader="uniform float doorTime;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
+  vec2 door=vMapUv;
+  float depth=1.-smoothstep(.0,.32,door.y);
+  float ripples=sin(door.y*244.+doorTime*1.82+sin(door.x*40.))+.43*sin(door.y*733.-doorTime*2.26);
+  door.x+=.0048*depth*ripples;
+  vec4 roomTex=texture2D(map,door);
+  float pulse=sin(doorTime*1.9)+.3*sin(doorTime*8.);
+  roomTex.r*=1.+.19*pulse*smoothstep(.05,.32,roomTex.r-roomTex.b);
+  diffuseColor*=roomTex;
+ `);
+};
 
-const scratches = texture((c) => {
-  c.fillStyle = "#555";
-  c.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 37000; i++) {
-    c.fillStyle = Math.random() < 0.5 ? "#0004" : "#fff3";
-    c.fillRect(Math.random() * 512, Math.random() * 512, Math.random() * 11, 1);
-  }
-  for (let i = 0; i < 512; i += 64) {
-    c.fillStyle = "#111";
-    c.fillRect(i, 0, 2, 512);
-    c.fillRect(0, i, 512, 2);
-  }
-});
 const brass = new T.MeshPhongMaterial({
   color: 0xb38b54,
   specular: 0xffe6a4,
@@ -219,37 +220,40 @@ const brass = new T.MeshPhongMaterial({
   emissive: 0x231507,
 });
 const lacquer = solid(0x34212a);
-const stone = new T.MeshPhongMaterial({
-  color: 0x79777c,
-  specular: 0x9c938b,
-  shininess: 38,
-  bumpMap: scratches,
-  bumpScale: 0.024,
-});
-const bulb = light(0xffda91);
-const nightGlass = light(0x26394c);
-const onyx = solid(0x161820);
-const carpetMap = texture((c) => {
-  c.fillStyle = "#530f19";
-  c.fillRect(0, 0, 512, 512);
-  for (let y = 0; y <= 512; y += 64)
-    for (let x = 0; x <= 512; x += 64) {
-      c.strokeStyle = "#a35c373d";
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(x - 30, y);
-      c.lineTo(x, y + 30);
-      c.lineTo(x + 30, y);
-      c.lineTo(x, y - 30);
-      c.closePath();
-      c.stroke();
+const marble=imageMap("stone")
+const plaster=imageMap("wall")
+const stone=new T.MeshPhongMaterial({map:marble,specular:0x696d77,shininess:29,bumpMap:marble,bumpScale:.044})
+const bulb=light(0xffe7b5)
+const nightGlass=light(0x405675)
+const onyx=solid(0x13191e)
+const runnerMap=imageMap("floor")
+const carpet=new T.MeshPhongMaterial({map:runnerMap,bumpMap:runnerMap,bumpScale:.021,shininess:6,specular:0x110c12})
+const roomDoor=new T.MeshLambertMaterial({map:plaster})
+const passage=new T.Group()
+scene.add(passage)
+const corridorWalls=[]
+const fluorescent=light(0xc0eddc)
+for(const s of [-1,1]){
+ const wall=new T.Group()
+ const rail=new T.Group()
+ for(let i=0;i<19;i++){
+    const z=36-i*6
+    box(wall,roomDoor,0,1,z,.32,6,6)
+    box(wall,onyx,-s*.17,-1.85,z,.17,.3,6)
+    box(wall,black,-s*.15,1,z-2.99,.16,6,.052)
+    box(wall,brass,-s*.22,.31,z+2.05,.14,.25,.36)
+    box(wall,red,-s*.30,.31,z+2.05,.02,.035,.14)
+    for(const h of [3.4,3.67])box(wall,metal,-s*.26,h,z,.18,.154,6)
+    if(i%2===0){
+      box(rail,onyx,s*2.15,4.12,z,4.35,.3,12)
+      box(rail,black,s*2.17,3.89,z,4.34,.21,.27)
+      box(rail,fluorescent,s*.72,3.74,z,1.41,.04,.14)
     }
-  for (const x of [8, 18, 36, 476, 494, 504]) {
-    c.fillStyle = "#ac7951";
-    c.fillRect(x, 0, 3, 512);
-  }
-});
-const carpet = new T.MeshLambertMaterial({ map: carpetMap });
+ }
+ batch(wall);batch(rail)
+ passage.add(wall,rail)
+ corridorWalls.push({s,wall,rail})
+}
 const architecture = new T.Group();
 const trimParts = [];
 const chain = [];
@@ -320,7 +324,7 @@ for (let i = 0; i < 12; i++) {
       box(architecture, brass, X - side * 1.05, y, z, 0.32, 2, 0.5);
       box(architecture, bulb, X - side * 1.24, y, z, 0.18, 1.48, 0.28);
       if (i < 8 && y < 10)
-        flare(hall, X - side * 1.4, y, z, 5.7, 0xff9e45, 0.93);
+        flare(hall, X - side * 1.4, y, z, 5.7, 0xc2d7ff, 0.48);
     }
     // Recessed brass elevator doors.
     box(architecture, black, side * 14, 0.4, z - 4, 0.54, 5, 5.6);
@@ -364,7 +368,7 @@ for (let i = 0; i < 12; i++) {
         );
       }
     }
-    flare(hall, 0, 6.1, z, 13, 0xffb154, 0.74);
+    flare(hall, 0, 6.1, z, 13, 0xffdaaa, 0.51);
   }
 }
 batch(architecture);
@@ -374,13 +378,21 @@ wires(hall, chain, brass);
 const smooth = (value, a, b) => T.MathUtils.smoothstep(value, a, b);
 function lobby(t, run) {
   deck.visible = run;
+  passage.visible=false;
   if (!run) return;
   // The shaft opens directly beneath the runner while the last panels shear away.
+  const squeeze=smooth(t,6,10)*(1-smooth(t,25.7,27.46))
+  passage.visible=squeeze>0
+  for(const {s,wall,rail} of corridorWalls){
+    wall.position.x=s*(18.6-14.12*squeeze)
+    rail.position.y=(1-squeeze)*15
+  }
   const travel =
     t < 0
       ? Math.max(-6, t) * 1.15
-      : (Math.min(t, 27.55) - Math.min(3.15, Math.max(0, t - 11.14))) * 13;
+      : (Math.min(t, 27.55) - Math.min(3.15, Math.max(0, t - 11.14))) * 18;
   deck.position.z = hall.position.z = ((travel % 24) + 24) % 24;
+  passage.position.z=hall.position.z
   for (const { tile, x, z } of floorTiles) {
     const depth = z + deck.position.z;
     const distance = Math.hypot(x, depth + 4);
@@ -557,10 +569,6 @@ const traps = [-1, 0, 1].map((lane) => {
   gate.add(g);
   return g;
 });
-const parked = trolley.clone();
-parked.position.set(-5.3, 0, -7);
-parked.rotation.y = 0.59;
-hall.add(parked);
 const lost = new T.Group();
 scene.add(lost);
 for (let i = 0; i < 8; i++) {
@@ -690,16 +698,16 @@ export function draw({
   clouds.visible = freefall;
   if (freefall)
     clouds.children.forEach(
-      (cloud, i) => (cloud.position.z = ((t * 24 + i * 7.1) % 92) - 90),
+      (cloud, i) => (cloud.position.z = ((t * 39 + i * 7.1) % 92) - 90),
     );
   gate.visible = (freefall || run) && distance > 0;
-  const back = portrait ? 8.7 : 6.55;
+  const back = 0.75;
   gate.position.z = -distance - back;
-  gate.position.y = freefall ? -0.85 : 0;
+  gate.position.y = freefall ? 0.1 : 0;
   lost.visible = freefall;
   if (freefall)
     lost.children.forEach((bag, i) => {
-      const z = ((t * 19 + i * 12) % 75) - 72;
+      const z = ((t * 30 + i * 12) % 75) - 72;
       const side = i % 2 ? 1 : -1;
       bag.position.set(side * (7 + (i % 3) * 2), Math.sin(i * 25) * 7, z);
       bag.rotation.set(t * 1.6 + i, t * 0.91, i + t * 0.77);
@@ -715,7 +723,7 @@ export function draw({
   }
   fall.position.z = freefall ? 28 + t * 22 : 0;
   shaft.visible = pit || (freefall && t < 0.45);
-  rain.position.z = freefall ? (t * 21) % 8 : 0;
+  rain.position.z = freefall ? (t * 32) % 8 : 0;
   dust.visible = !freefall;
   dust.position.z = room.visible
     ? 0
@@ -725,8 +733,16 @@ export function draw({
   const panic = T.MathUtils.clamp((pulse - 90) / 85, 0, 1);
   const shake = impact * 0.063 * Math.sin(time * 98);
   const rush = attack ? Math.sin(scare * Math.PI) : 0;
-  bedroom.material.map = bed ? awake : still;
-  bedroom.position.x = bed ? 0 : offset;
+  const sprint=(run&&!opening&&!cover&&!pit)||freefall
+  const sidestep=(lane*2.6-x)/2.6
+  const nightVision=run?smooth(t,8.65,9.55)*(1-smooth(t,15.6,16.25)):0
+  const fever=run?smooth(t,15,22):freefall?smooth(t,6,22):0
+  const speedBlur=sprint?(.25+panic*.22+fever*.31):0
+  const foot=t*13.5
+
+  bedroom.material = bed ? wakingRoom : threshold;
+  doorTime.value=time;
+
   if (room.visible) {
     camera.position.set(
       wave * 0.09 + look.x,
@@ -738,25 +754,14 @@ export function draw({
       bed ? 0.46 + wave * 0.11 : 1 + 0.07 * wave,
     );
   } else {
-    const bob = run && !cover ? 0.035 * Math.sin(t * 12.6) : 0.04 * wave;
-    camera.position.set(0, 1.24 + bob + shake, 0);
-    camera.rotation.set(
-      -0.105,
-      0,
-      shake + (freefall ? 0.025 * wave : 0),
-      "YXZ",
-    );
+    const bob = run&&!cover?.059*Math.sin(foot)+.016*Math.sin(foot*2):.062*wave
+    const lean=freefall?.077*Math.sin(t*.63):.012*Math.sin(foot*.5)
+    camera.position.set(x+.034*Math.cos(foot*.5),bob+leap*.77+shake,0)
+    camera.rotation.set((run?-.078:0)-leap*.058+.012*Math.sin(foot),-.026*sidestep,lean+shake+.109*sidestep,"YXZ")
   }
-  hero.root.visible = ((run && !opening) || freefall) && !attack;
-  hero.shadow.visible = run && !opening && !pit;
-  hero.shadow.position.set(x, -1.97, -back);
-  const fly = freefall ? 1 : pitch;
-  const heroY = -1.97 + leap + fly * 0.32;
-  hero.root.position.set(x, heroY, -back);
-  hero.pose(t, fly, leap / 2.55, (lane * 2.6 - x) * 0.36, cover);
-  follow.visible = hero.root.visible;
-  follow.position.set(x + 1, 2, -back + 2);
-  follow.intensity = cover ? 3 : freefall ? 39 : 25;
+  follow.visible=run||freefall
+  follow.position.set(x+.4,.6,-2.3)
+  follow.intensity=cover?2:freefall?21:6
   if (opening) {
     camera.position.set(0, 0.2 + 0.05 * wave, 0);
     camera.rotation.set(
@@ -767,12 +772,6 @@ export function draw({
     );
   } else if (pit) {
     camera.position.set(0, 1.24 * (1 - pitch) - 4 * drop * drop, 0);
-    hero.root.position.set(
-      x * (1 - pitch),
-      heroY * (1 - pitch) + camera.position.y * pitch - back * pitch,
-      -back * (1 - pitch) + 1.3 * pitch,
-    );
-    hero.root.rotation.x = (-pitch * Math.PI) / 2;
     camera.rotation.set(
       -0.105 * (1 - pitch) - (Math.PI / 2) * pitch,
       0,
@@ -780,19 +779,19 @@ export function draw({
       "YXZ",
     );
   }
-  if (!pit) hero.root.rotation.x = 0;
-  camera.zoom = 1 + breathing * 0.06 + rush * 0.16;
+
+  camera.zoom = 1 + breathing*.06 + rush*.18 - speedBlur*.23 - Math.abs(sidestep)*.042;
   camera.updateProjectionMatrix();
-  const redPhase = run && (t > 19 || (t > 9 && t < 14.4));
+  const redPhase = run && t > 20;
   lamps.forEach((lamp, i) => {
     lamp.visible = run;
     const side = i % 2 ? 1 : -1;
     const z = (hall.position.z % 12) - 12 * Math.floor(i / 2);
-    lamp.position.set(side * 6.5, 1.8, z);
-    lamp.color.setHex(redPhase ? 0xff3521 : 0xffbd78);
+    lamp.position.set(side * (passage.visible?2.42:6.5), 1.8, z);
+    lamp.color.setHex(redPhase ? 0xff3823 : i%3===0?0xa5c0ff:0xffd2a1);
     lamp.intensity = cover
       ? 1
-      : (redPhase ? 72 : 98) * (1 + 0.045 * Math.sin(30 * t + i));
+      : (passage.visible?18:72) * (1 + 0.045 * Math.sin(30 * t + i));
   });
   glow.position.set(attack ? x : attackLane * 2.6, 0, 1 - distance - back);
   glow.color.setHex(0xff4c28);
@@ -850,17 +849,20 @@ export function draw({
   rim.color.setHex(bed ? 0x7bbfff : 0xff2010);
   rim.intensity = attack ? 22 : 68;
   key.visible = run || enemy.visible || gate.visible;
-  key.position.set(x - 1.5, attack ? 1.02 : 2.3, 0.75);
-  key.target.position.set(x, 0, -8);
+  key.position.set(x-.38,attack?1.02:.62,.24);
+  key.angle=attack?.88:.55
+  key.penumbra=.8
+
+  key.target.position.set(x+.8*Math.sin(t*3),-.52+.36*Math.sin(t*5),-9);
   if (pit) key.target.position.set(0, -8, -2);
-  key.intensity = run ? 84 : 42;
+  key.intensity = run ? 172 : 47;
   if (enemy.visible) {
     key.target.position.copy(enemy.position);
     key.target.position.y += attack && freefall ? -1 : 1;
     key.intensity = attack ? 9 : bed ? 24 : 78;
   }
   spray.visible = burst > 0;
-  spray.position.set(x, 0, -back + 1);
+  spray.position.set(x, 0, -2.7);
   spray.material.opacity = burst;
   spray.scale.setScalar((1 - burst) * 6);
   if (stage === 0) renderer.render(scene, camera);
@@ -869,8 +871,8 @@ export function draw({
       scene,
       camera,
       time,
-      Math.min(1, rush + impact + panic * 0.33 + (freefall ? 0.29 : 0)),
+      Math.min(1, rush + impact + speedBlur),
       impact + panic,
-      blink,
+      blink,nightVision,fever,
     );
 }

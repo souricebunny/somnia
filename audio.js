@@ -129,7 +129,11 @@ export function stinger(kind) {
 }
 export function cue(name, pan = 0) {
   if (!ctx) return;
-  if (name === "warning") {
+  if(name === "flyby"){
+    hiss(275,2400,.33,.45,pan,.18);
+    hiss(1600,90,.38,.37,pan,.046,.18);
+    tone(126,37,.36,.21,.14,"triangle",.05,pan);
+  }else if (name === "warning") {
     hiss(360, 2250, 0.95, 0.44, pan, 0.49);
     tone(83, 37, 0.59, 0.52, 0, "triangle", 0.01, pan);
   } else if (name === "shard") {
@@ -193,7 +197,7 @@ export function score(stage, bpm, quiet, breathing, tension) {
   if (t < next) return;
   const n = bar++ % 32;
   const root = [36.71, 36.71, 38.89, 32.7][Math.floor(n / 8)];
-  next = t + 30 / ((pursuit ? 147 : stage === 1 ? 109 : 69) + strain * 24);
+  next = t + 30 / ((pursuit ? 169 : stage === 1 ? 151 : 69) + strain * 24);
   if (n % 8 === 0) {
     for (const detune of [0.995, 1.005]) {
       tone(

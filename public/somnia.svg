@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 168" fill="url(#bone)">
+ <defs>
+  <linearGradient id="bone" x2="0" y2="1">
+   <stop stop-color="#f9e2c9"/><stop offset=".43" stop-color="#fffbef"/><stop offset="1" stop-color="#bd9781"/>
+  </linearGradient>
+  <filter id="aged" x="-2%" width="104%">
+   <feTurbulence baseFrequency=".57 .12" numOctaves="4" seed="29" result="noise"/>
+   <feColorMatrix in="noise" type="matrix" values="0 0 0 0 .03 0 0 0 0 .015 0 0 0 0 .01 5 0 0 0 -2.9" result="etch"/>
+   <feComposite in="etch" in2="SourceGraphic" operator="atop"/>
+  </filter>
+ </defs>
+ <g filter="url(#aged)" fill-rule="evenodd">
+  <path d="M78 19l1 36h-2C72 32 60 22 42 23 16 24 11 49 37 63L61 76C110 103 81 160 32 146L15 141 9 148 6 105H8C17 139 32 144 48 143 75 141 81 114 53 98L30 85C-13 61 11 10 53 20L70 25Z"/>
+  <path d="M180 18C255 18 256 148 180 148S104 18 180 18ZM180 22C133 22 133 144 180 144S227 22 180 22Z"/>
+  <path d="M266 145V143Q282 142 283 128L289 39Q289 23 270 23V21H309L349 117 385 21H422V23Q406 23 407 38L414 130Q415 143 431 143V145H376V143Q391 143 390 130L384 37 341 154 295 41 289 130Q289 142 307 143V145Z"/>
+  <path d="M461 145V143Q478 143 478 126V39Q476 25 457 23V21H494L565 113V39Q565 23 547 23V21H587V23Q571 24 571 39V164L484 48V126Q484 143 502 143V145Z"/>
+  <path d="M614 21H668V23Q651 23 651 36V130Q651 143 668 143V145H614V143Q631 143 631 130V36Q631 23 614 23Z"/>
+  <path d="M682 145V143Q695 142 701 128L743 7 781 132Q784 142 790 143V145H744V143Q760 142 756 129L748 102H716L706 130Q702 143 719 143V145ZM718 96H747L734 50Z"/>
+ </g>
+ <path fill="#d14334" d="M180 1Q184 69 190 83Q184 97 180 166Q176 98 170 83Q176 69 180 1Z"/>
+</svg>
