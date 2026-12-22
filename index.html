@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#030810" />
+    <title>SOMNIA — Survive the Night</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <div id="shade"></div>
+      <div id="panic"></div>
+      <div id="flash"></div>
+      <header>
+        <div id="brand">
+          <svg viewBox="0 0 70 32">
+            <path
+              d="M1 16 Q35 -11 69 16 Q35 43 1 16Z M24 16a11 11 0 1 0 22 0a11 11 0 1 0 -22 0 M35 5v22"
+            />
+          </svg>
+        </div>
+        <div id="hud" hidden>
+          <span id="clock"></span>
+          <div id="level"></div>
+        </div>
+        <div class="tools">
+          <button id="sound" aria-label="Toggle sound">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+            </svg>
+          </button>
+          <button id="help" aria-label="How to play">?</button>
+          <button id="pause" aria-label="Pause" hidden>Ⅱ</button>
+        </div>
+      </header>
+      <section id="home">
+        <div class="eyebrow"><i></i> SURVIVE THE NIGHT</div>
+        <h1>SOMNIA</h1>
+        <p>Keep your heart steady. Make it to dawn.</p>
+        <button class="primary" id="start"><b>▶</b> Fall asleep</button>
+        <button id="guide">How to play <span>↗</span></button>
+      </section>
+      <footer id="foot">
+        <div class="choice">
+          <button id="prev" aria-label="Previous mode">‹</button>
+          <div><small>GAME MODE</small><strong id="mode">Survival</strong></div>
+          <button id="next" aria-label="Next mode">›</button>
+        </div>
+        <div class="best">
+          <small>PERSONAL BEST</small><strong id="best">—</strong>
+        </div>
+      </footer>
+      <div id="play" hidden>
+        <div id="pulse">
+          <svg viewBox="0 0 88 32">
+            <path d="M0 17h24l5-6 6 10 6-20 7 29 6-17 4 4h30" /></svg
+          ><span id="bpm"></span> BPM
+        </div>
+        <div id="chapter"></div>
+        <div id="target" hidden>
+          <div id="ring"></div>
+          <span id="action"></span>
+        </div>
+        <div id="notice"></div>
+        <div id="hint"></div>
+        <div id="lanes"></div>
+      </div>
+      <div id="overlay" hidden><article id="panel"></article></div>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
