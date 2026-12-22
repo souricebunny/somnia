@@ -578,3 +578,143 @@ article div.row {
     animation: none;
   }
 }
+#pulse {
+  bottom: auto;
+  left: 50%;
+  top: 4.2%;
+  transform: translateX(-50%);
+  background: #02050ae0;
+  padding: 8px 19px 12px;
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 4px 8px;
+  justify-items: center;
+  color: #ffada3;
+  min-width: 202px;
+}
+#pulse.high {
+  box-shadow: 0 0 18px #ec24266b;
+}
+#meter {
+  grid-column: 1/-1;
+  width: 100%;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 10px;
+  color: #eee;
+  letter-spacing: 0;
+  font-size: 10px;
+}
+#meter div {
+  position: absolute;
+  top: 0;
+  height: 6px;
+  width: 100%;
+  background: linear-gradient(90deg, #74dad2, #ffca67 50%, #fe201d);
+  border-radius: 4px;
+}
+#meter div:after {
+  content: "";
+  position: absolute;
+  left: var(--position);
+  top: -4px;
+  width: 3px;
+  height: 14px;
+  transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 0 4px #000;
+}
+#hint span {
+  background: #05080eee;
+  border: 1px solid #fff4;
+  font-size: clamp(13px, 1.2vw, 18px);
+  border-radius: 5px;
+  letter-spacing: 0.055em;
+}
+#hint[data-state="safe"] span {
+  color: #a2ffd2;
+  border-color: #72e3aa;
+}
+#hint[data-state="danger"] span {
+  color: #fff;
+  background: #831421ef;
+  border-color: #ff9989;
+}
+#hint[data-state="wait"] span {
+  color: #ffdf93;
+}
+#hint {
+  top: 85%;
+}
+#lanes {
+  top: 93%;
+}
+.sky #hud,
+.sky #reward {
+  filter: drop-shadow(0 1px 3px #000);
+}
+.sky #lanes em {
+  background: #102643c9;
+}
+.sky #lanes .danger {
+  background: #e40d25;
+}
+.sky #lanes .gold {
+  background: #ffd845;
+}
+@media (max-width: 760px) {
+  #pulse {
+    top: auto;
+    bottom: 2.3%;
+    left: var(--side);
+    min-width: 152px;
+    padding: 4px 13px;
+    transform: none;
+  }
+  #pulse svg {
+    width: 40px;
+  }
+  #bpm {
+    font-size: 21px;
+  }
+  #hint {
+    top: 76%;
+  }
+  #lanes {
+    top: 82%;
+  }
+  #reward {
+    bottom: 3%;
+  }
+  #notice {
+    top: 21%;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #pulse {
+    top: 3%;
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 145px;
+    padding: 4px 9px;
+  }
+  #pulse svg {
+    display: block;
+    width: 38px;
+  }
+  #bpm {
+    font-size: 18px;
+  }
+  #hint {
+    top: 83%;
+  }
+  #hint span {
+    padding: 6px 12px;
+  }
+  #lanes {
+    top: 94%;
+  }
+}

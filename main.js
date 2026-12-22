@@ -5,9 +5,10 @@ const touch = matchMedia("(pointer:coarse)").matches;
 const tap = touch ? "Tap" : "Space";
 const hold = touch ? "Hold" : "Hold space";
 const dodge = touch ? "Swipe" : "Move";
-const titles = ["", "The Fall", "The Pursuit", "Sleep Paralysis"];
+const titles = ["", "Freefall", "Hotel 213", "Sleep Paralysis"];
 const modes = ["Survival", "Endless", "Daily"];
 const day = new Date().toISOString().slice(0, 10);
+let seenIntro = false;
 let memory = {};
 try {
   memory = JSON.parse(localStorage.getItem("somnia-v2")) || {};
@@ -63,7 +64,11 @@ let closeCalls = 0,
   lastPress = -2;
 const speed = () => 1 + Math.min(0.36, round * 0.07);
 const dreamClock = () =>
-  stage === 3 ? 55 + Math.min(14.9, t * 0.75) : t + (stage === 2 ? 26 : 0);
+  stage === 3
+    ? 55 + Math.min(14.9, t * 0.75)
+    : stage === 2
+      ? (Math.max(0, t) * 29) / 30.7
+      : 29 + t;
 function attack() {
   scare = 1;
   stinger(stage);
@@ -78,7 +83,7 @@ function collect() {
     fragments = 0;
     shields++;
     msg("Second chance earned");
-  } else msg("Memory " + fragments + "/3 · +250");
+  } else msg("Key " + fragments + "/3 · +250");
 }
 
 let pointer = null,
@@ -158,7 +163,7 @@ function guide() {
     rows
       .map(([a, b]) => '<div class="row">' + a + "<span>" + b + "</span></div>")
       .join("") +
-      "<p>Dodge red lanes. Jump on green. Three gold memories save you once at 180 BPM. A last-second dodge earns extra points.</p>",
+      "<p>Move out of red lanes. Stay in the lane marked Safe. Jump the blue rope when the prompt turns green. Collect three gold keys for a second chance at 180 BPM.</p>",
     "Got it",
     () => {
       $("overlay").hidden = true;
@@ -195,7 +200,8 @@ function ui(active) {
   $("overlay").hidden = true;
 }
 function home() {
-  $("stage").classList.remove("sunrise");
+  seenIntro = false;
+  $("stage").classList.remove("sunrise", "sky");
   playing = paused = false;
   stage = 0;
   scare = blink = burst = 0;
@@ -225,7 +231,7 @@ function learn() {
   previous = lane;
 }
 function start() {
-  $("stage").classList.remove("sunrise");
+  $("stage").classList.remove("sunrise", "sky");
   sound(!muted);
   seed = mode === 2 ? Number(day.replaceAll("-", "")) : Date.now() >>> 0;
   model = mode === 2 ? null : memory.model;
@@ -239,7 +245,7 @@ function start() {
   playing = true;
   paused = false;
   ui(true);
-  change(1);
+  change(2);
 }
 $("start").onclick = start;
 function cut() {
@@ -250,7 +256,9 @@ function change(n) {
   cover = covered = false;
   coverTime = 0;
   stage = n;
-  t = 0;
+  t = n === 2 && round === 0 && !seenIntro ? -6 : 0;
+  if (n === 2) seenIntro = true;
+  $("stage").classList.toggle("sky", n === 1);
   scare = blink = burst = 0;
   unexpected = false;
   lastMove = lastPress = -5;
@@ -264,11 +272,20 @@ function change(n) {
   $("chapter").textContent = titles[n];
   $("chapter").style.opacity = 1;
   $("notice").textContent = "";
+  $("hint").dataset.state = "";
   $("hint").textContent = "";
   $("lanes").hidden = n === 3;
   $("lanes").innerHTML = "";
   $("target").hidden = true;
-  cut();
+  if (n !== 1) cut();
+  if (n === 1) {
+    cue("move");
+    tone(42, 313, 1.45, 0.14);
+  }
+  if (t < 0) {
+    tone(741, 740, 3.2, 0.12);
+    tone(1107, 1105, 2.6, 0.065);
+  }
   if (n > 1)
     for (let i = 0; i < 3; i++) tone(183, 52, 0.25, 0.6, 0.4 + i * 0.35);
   const beats =
@@ -296,6 +313,8 @@ function change(n) {
 function finish(win) {
   playing = false;
   if (win) {
+    tone(741, 740, 3.2, 0.12);
+    tone(1107, 1105, 2.6, 0.065);
     cue("dawn");
     $("stage").classList.add("sunrise");
   }
@@ -325,7 +344,7 @@ function finish(win) {
         : "Watch the red lanes. Dodge before impact.";
   const remaining = 227 - Math.floor((227 * run) / 70);
   const summary = win
-    ? "You slept until dawn."
+    ? "The lift bell was my alarm. I was awake."
     : mode === 1
       ? "Survived " + result(run)
       : remaining + " dream minutes from dawn.";
@@ -391,7 +410,8 @@ function target(scale, label, ready) {
   $("target").style.background = ready ? "#136449bd" : "#02101d91";
 }
 function move(direction) {
-  if (stage === 3 || cover) return;
+  if (stage === 3 || cover || (stage === 2 && t > 27.3)) return;
+  if (t < 0) t = 0;
   const to = Math.max(-1, Math.min(1, lane + direction));
   if (to === lane) return;
   if (event?.blocked.includes(lane)) lastMove = t;
@@ -417,21 +437,25 @@ function press() {
     }
     return;
   }
-  if (event?.jump && !event.done && event.at - t > 0.75) {
-    msg("Wait for green");
-    return;
-  }
-  if (event?.jump && !event.done) {
-    event.done = true;
-    jump = Math.min(0.9, event.at - t + 0.36);
-    clear();
-    attempts++;
+  if (stage !== 3 && !cover) {
+    if (t < 0) t = 0;
+    if (stage === 2 && t > 27.3) return;
+    jump = 0.9;
     cue("move");
-    if (event.at - t < 0.32) {
-      points += 180;
-      msg("Perfect · +180");
+    if (event?.jump && !event.done && event.at - t <= 1.03) {
+      event.done = true;
+      clear();
+      attempts++;
+      if (event.at - t < 0.32) {
+        points += 180;
+        msg("Perfect · +180");
+      }
+      return;
     }
-    return;
+    if (event?.jump) {
+      if (!event.done) msg("Jump again on green");
+      return;
+    }
   }
   held = time;
 }
@@ -461,7 +485,7 @@ function release() {
         if (mode === 1) {
           round++;
           hp = Math.max(70, hp - 25);
-          change(1);
+          change(2);
         } else finish(true);
       }
     }
@@ -535,8 +559,13 @@ function spawn() {
     const prediction = predict();
     const first = event.index === 0 ? 0 : prediction;
     blocked.push(first);
-    if (event.index > 2 && !event.hunt && random() < 0.63)
-      blocked.push(first === 0 ? (random() < 0.5 ? -1 : 1) : 0);
+    if (event.index > 2 && !event.hunt && random() < 0.63) {
+      const second = first === 0 ? (random() < 0.5 ? -1 : 1) : 0;
+      const destination = -(first + second);
+      if (mode === 2 || Math.abs(destination - lane) <= 1) blocked.push(second);
+      else if (first !== 0) blocked.push(-first);
+      else blocked.push(lane);
+    }
     if (blocked.length === 1 && !event.hunt) {
       const safe = [-1, 0, 1].filter((i) => i !== first);
       event.relic = safe[Math.floor(random() * 2)];
@@ -549,8 +578,11 @@ function spawn() {
 function resolve() {
   if (!event.done) {
     attempts++;
-    if (event.jump || event.blocked.includes(lane)) harm(event.hunt ? 35 : 24);
-    else {
+    if (event.jump || event.blocked.includes(lane)) {
+      harm(event.hunt ? 35 : 24);
+      if (event.jump)
+        msg(touch ? "Missed · Tap on green" : "Missed · Space on green");
+    } else {
       clear();
       learn();
       if (event.relic === lane) collect();
@@ -592,13 +624,13 @@ function blackout(step) {
   $("target").hidden = covered;
   if (!covered)
     target(1.72 - 0.72 * coverTime, touch ? "Hold" : "Space", false);
-  hint(covered ? "Stay silent" : hold + " to hide");
+  hint(covered ? "Hidden · Release" : hold + " to hide");
   if (progress >= 0.83) {
     attempts++;
     if (covered) {
       clear();
       hp = Math.max(60, hp - 10);
-      msg("Unseen · −14 BPM");
+      msg("Unseen · −10 BPM");
       cue("breath");
     } else {
       harm(35);
@@ -614,9 +646,36 @@ function blackout(step) {
 }
 function travel(step) {
   const fall = stage === 1;
-  const end = fall ? 26 : 29;
+  const end = fall ? 26 : 30.7;
+  if (t < 0) {
+    if (t >= -3.4 && t - step < -3.4) cue("warning", -0.6);
+    if (t >= -1.14 && t - step < -1.14) cue("miss");
+    $("chapter").textContent = t < -3.7 ? "Hotel 213" : "";
+    hint(
+      t < -3.4
+        ? "I checked in late. Room 213."
+        : t < -1
+          ? "Someone followed me out of the lift."
+          : "Run!",
+    );
+    return;
+  }
+  if (!fall && t > 27.15) {
+    if (t < 27.15 + step) {
+      tone(170, 21, 2.3, 0.8);
+      cue("miss");
+      lane = 0;
+      cancelInput();
+    }
+    $("lanes").hidden = true;
+    $("target").hidden = true;
+    hint(t < 28.5 ? "The floor gave way." : "");
+    if (t >= end) change(1);
+    return;
+  }
+
   if (t >= end) {
-    change(stage + 1);
+    change(3);
     return;
   }
   if (fall && t >= 24.36 && !unexpected) {
@@ -632,33 +691,44 @@ function travel(step) {
   let instruction = "";
   if (event) {
     const left = event.at - t;
-    if (event.jump && !event.done) {
-      target(1 + Math.max(0, left - 0.65) * 0.78, tap, left <= 0.75);
-      instruction = left <= 0.75 ? tap + " now" : "Jump on green";
-    } else if (!event.jump) {
-      if (event.index === 0 && fall)
-        instruction = touch ? "Swipe away from red" : "A / D   ·   Dodge red";
-      else if (event.hunt) instruction = "Evade the Witness";
-      else if (
-        event.relic != null &&
-        fragments === 0 &&
-        shields === 0 &&
-        saved === 0
-      )
-        instruction = "Three gold memories save you";
-      else if (
-        !event.blocked.includes(lane) &&
-        recovery <= 0 &&
-        left > 1.12 &&
-        hp > 98
-      )
-        instruction = hold + " to breathe";
+    if (event.jump) {
+      const jumpNow = left <= 1.03;
+      instruction = event.done
+        ? "Cleared"
+        : jumpNow
+          ? touch
+            ? "Tap now"
+            : "Space now"
+          : fall
+            ? "Get ready to rise"
+            : "Get ready to jump";
+      $("hint").dataset.state = event.done || jumpNow ? "safe" : "wait";
+    } else if (event.blocked.includes(lane)) {
+      const options = [-1, 0, 1].filter((n) => !event.blocked.includes(n));
+      const destination = options.sort(
+        (a, b) => Math.abs(a - lane) - Math.abs(b - lane),
+      )[0];
+      const direction = destination < lane ? "← Left" : "Right →";
+      const count = Math.abs(destination - lane) === 2 ? " twice" : "";
+      instruction = (touch ? "Swipe " : "Move ") + direction + count;
+      $("hint").dataset.state = "danger";
+    } else {
+      $("hint").dataset.state = "safe";
+      instruction =
+        event.relic === lane ? "Safe · Key ahead" : "Safe · Stay here";
     }
     if (left <= 0) resolve();
   }
-  if (!fall && t > 27.35) instruction = "Close your eyes";
+  if (!event) {
+    $("hint").dataset.state = "";
+    if (!fall && t < 0.94)
+      instruction = touch
+        ? "Swipe left or right to dodge"
+        : "← / → or A / D to dodge";
+    if (fall && t < 1.8) instruction = "My suitcase fell past me.";
+  }
   if (fall && t > 23.45) instruction = "";
-  blink = ramp(t, end - 0.43, end);
+  blink = fall ? ramp(t, end - 0.43, end) : 0;
   lanes();
   hint(instruction);
 }
@@ -682,7 +752,10 @@ function paralysis(dt) {
     hp = 180;
     return;
   }
-  if (t < 3.75) return;
+  if (t < 3.75) {
+    hint("I locked the door. It still got in.");
+    return;
+  }
   if (hits < 3) {
     phase += dt;
     if (phase > 1.73) {
@@ -706,8 +779,8 @@ function update(dt) {
   const step = dt * speed();
   t += step;
   run += dt;
-  hp += step * (stage === 3 ? 1.42 : 1.82);
-  if (t > 1.6) $("chapter").style.opacity = 0;
+  if (t >= 0) hp += step * (stage === 3 ? 1.42 : 1.82);
+  if (t > 1.6 || (stage === 2 && t >= 0)) $("chapter").style.opacity = 0;
   if (time > noticeUntil) $("notice").textContent = "";
   recovery -= dt;
   if (stage === 3) paralysis(step);
@@ -715,8 +788,8 @@ function update(dt) {
   if (!cover && held !== null && time - held > 0.22) {
     const d = time - held;
     breathing = Math.min(1, d);
-    if (stage !== 3 && recovery > 0) hint("Catch your breath");
-    else if (!event?.jump || event.done) {
+    if (stage !== 3 && recovery > 0 && !event) hint("Catch your breath");
+    else if (!event || (event.done && !event.jump)) {
       target(
         0.4 + Math.min(d, 0.85) * 0.7,
         d < 0.85 ? "Hold" : "Release",
@@ -731,7 +804,12 @@ function update(dt) {
   $("level").textContent = dawn
     ? "Dawn"
     : titles[stage] + " · " + points + " pts";
-  $("bpm").textContent = Math.ceil(hp);
+  $("bpm").textContent = Math.min(180, Math.ceil(hp));
+  $("pulse").style.setProperty(
+    "--position",
+    Math.min(100, (hp - 60) / 1.2) + "%",
+  );
+  $("pulse").classList.toggle("high", hp >= 145);
   $("pulse").style.setProperty("--beat", 60 / hp + "s");
   $("stash").textContent =
     (shields ? "✦ " + shields + "   " : "") +
@@ -750,7 +828,7 @@ function update(dt) {
     hp = 129;
     burst = 1;
     cue("shard");
-    msg("Memory burned · 129 BPM");
+    msg("Key burned · 129 BPM");
   }
   if (hp >= 180) {
     dying = true;
@@ -780,10 +858,11 @@ function frame(now) {
     if (playing) update(dt);
     impact = Math.max(0, impact - dt * 2.25);
     jump = Math.max(0, jump - dt * speed());
+    if (event?.jump && event.done && jump < 0.29) jump = 0.29;
     scare = Math.max(0, scare - dt * 1.36);
     burst = Math.max(0, burst - dt * 1.7);
     const silence =
-      cover || (stage === 1 && t > 23.3) || (stage === 3 && t < 2.7);
+      t < 0 || cover || (stage === 1 && t > 23.3) || (stage === 3 && t < 2.7);
     score(stage, hp, !playing, breathing, silence);
     draw({
       stage,
@@ -796,8 +875,8 @@ function frame(now) {
       pulse: hp,
       blink,
       cover,
-      distance: event ? (event.at - t) * (stage === 1 ? 21 : 16) : -1,
-      leap: Math.sin((jump / 0.9) * Math.PI) * 1.34,
+      distance: event ? (event.at - t) * (stage === 1 ? 21 : 13) : -1,
+      leap: Math.min(1, Math.sin((jump / 0.9) * Math.PI) * 1.65) * 2.55,
       impact,
       threat,
       breathing,

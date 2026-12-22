@@ -1,3 +1,5 @@
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { dreamer } from "./dreamer.js";
 import { creature, tendon } from "./witness.js";
 import { film } from "./film.js";
 import * as T from "three";
@@ -26,8 +28,8 @@ scene.add(
 );
 const glow = new T.PointLight(0xffbda3, 42, 16);
 scene.add(glow);
-const blueFog = new T.FogExp2(0x2d465d, 0.02);
-const darkFog = new T.FogExp2(0x241721, 0.039);
+
+const darkFog = new T.FogExp2(0x171423, 0.031);
 const still = new T.TextureLoader().load("./night.jpg", resize);
 still.colorSpace = T.SRGBColorSpace;
 const bedroom = new T.Mesh(
@@ -145,89 +147,58 @@ function wires(group, parts, material) {
   parts.forEach((g) => g.dispose());
   return mesh;
 }
-const facade = new T.MeshBasicMaterial({
-  map: imageMap("facade"),
-  color: 0xc6dcfa,
+const hero = dreamer();
+scene.add(hero.root, hero.shadow);
+const follow = new T.PointLight(0xffe9cc, 18, 9);
+scene.add(follow);
+const sky = imageMap("sky");
+const skyFog = new T.FogExp2(0x678db5, 0.007);
+const clouds = new T.Group();
+scene.add(clouds);
+const mist = texture((c) => {
+  for (let i = 0; i < 200; i++) {
+    const x = 256 + (Math.random() + Math.random() - 1) * 180,
+      y = 256 + (Math.random() + Math.random() - 1) * 145;
+    const r = 18 + Math.random() * 55;
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, "#ffffff32");
+    g.addColorStop(1, "#ffffff00");
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
 });
-const blocks = new T.Group();
-const cables = [];
-for (let i = 0; i < 8; i++) {
-  const angle = (i * Math.PI) / 4;
-  const dir = new T.Vector3(Math.cos(angle), Math.sin(angle), 0);
-  const radius = 10 + (i % 3) * 3.3;
-  for (let j = 0; j < 9; j++) {
-    const z = 18 - j * 20;
-    const tower = box(
-      blocks,
-      facade,
-      dir.x * (radius + 6),
-      dir.y * (radius + 6),
-      z,
-      12,
-      13,
-      20,
-    );
-    tower.rotation.set(0, 0, angle);
-    tower.rotateX(Math.PI / 2);
-    tower.scale.set(12, 20, 13);
-    tower.rotateY(Math.PI / 2);
-    for (const dz of [-5, 5]) {
-      const ledge = box(
-        blocks,
-        metal,
-        dir.x * radius,
-        dir.y * radius,
-        z + dz,
-        0.7,
-        12,
-        0.23,
-      );
-      ledge.rotation.z = angle;
-    }
-    if (i % 2 === 0 && j % 2 === 0) {
-      box(
-        blocks,
-        red,
-        dir.x * (radius - 0.55),
-        dir.y * (radius - 0.55),
-        z,
-        0.24,
-        0.24,
-        0.24,
-      );
-      flare(
-        fall,
-        dir.x * (radius - 0.8),
-        dir.y * (radius - 0.8),
-        z,
-        5,
-        0xff2717,
-      );
-    }
-  }
-  for (let j = 0; j < 7; j++) {
-    const p = dir.clone().multiplyScalar(radius - 1 - j * 0.31);
-    cables.push(
-      tendon(
-        [
-          [p.x, p.y, 32],
-          [p.x + 0.75, p.y - 1, -13],
-          [p.x - 1, p.y, -54],
-          [p.x, p.y, -115],
-        ],
-        [0.022, 0.05, 0.036, 0.024],
-        16,
-        4,
-      ),
-    );
-  }
+const cloudMat = new T.SpriteMaterial({
+  map: mist,
+  transparent: true,
+  opacity: 0.12,
+  depthWrite: false,
+  fog: false,
+});
+for (let i = 0; i < 13; i++) {
+  const cloud = new T.Sprite(cloudMat);
+  const a = i * 2.4;
+  cloud.position.set(15 * Math.cos(a), 12 * Math.sin(a), 0);
+  cloud.scale.set(16 + (i % 5), 11 + (i % 7), 1);
+  clouds.add(cloud);
 }
-batch(blocks);
-fall.add(blocks);
-wires(fall, cables, black);
-
+const stonework = solid(0x292331);
+const shaft = new T.Group();
+for (let i = 0; i < 12; i++) {
+  const ring = new T.TorusGeometry(9.8, 0.28, 6, 32);
+  ring.translate(0, 0, -3 * i);
+  const mesh = new T.Mesh(ring, i % 4 === 0 ? red : stonework);
+  shaft.add(mesh);
+}
+const tube = new T.Mesh(
+  new T.CylinderGeometry(10, 10, 36, 32, 1, true),
+  new T.MeshBasicMaterial({ color: 0x100f17, side: T.BackSide }),
+);
+tube.rotation.x = Math.PI / 2;
+tube.position.z = -17;
+shaft.add(tube);
+fall.add(shaft);
 const awake = imageMap("awake");
-const wall = new T.MeshLambertMaterial({ map: imageMap("asylum") });
+
 const scratches = texture((c) => {
   c.fillStyle = "#555";
   c.fillRect(0, 0, 512, 512);
@@ -241,99 +212,195 @@ const scratches = texture((c) => {
     c.fillRect(0, i, 512, 2);
   }
 });
-const floor = new T.MeshPhongMaterial({
-  map: scratches,
-  color: 0x729298,
-  bumpMap: scratches,
-  bumpScale: 0.022,
-  specular: 0x8aadb2,
-  shininess: 18,
+const brass = new T.MeshPhongMaterial({
+  color: 0xb38b54,
+  specular: 0xffe6a4,
+  shininess: 27,
+  emissive: 0x231507,
 });
-const enamel = new T.MeshPhongMaterial({
-  color: 0x334542,
-  map: scratches,
+const lacquer = solid(0x34212a);
+const stone = new T.MeshPhongMaterial({
+  color: 0x79777c,
+  specular: 0x9c938b,
+  shininess: 38,
   bumpMap: scratches,
-  bumpScale: 0.016,
-  specular: 0x4f5856,
+  bumpScale: 0.024,
 });
-const building = new T.Group();
-const hoses = [];
+const bulb = light(0xffda91);
+const nightGlass = light(0x26394c);
+const onyx = solid(0x161820);
+const carpetMap = texture((c) => {
+  c.fillStyle = "#530f19";
+  c.fillRect(0, 0, 512, 512);
+  for (let y = 0; y <= 512; y += 64)
+    for (let x = 0; x <= 512; x += 64) {
+      c.strokeStyle = "#a35c373d";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x - 30, y);
+      c.lineTo(x, y + 30);
+      c.lineTo(x + 30, y);
+      c.lineTo(x, y - 30);
+      c.closePath();
+      c.stroke();
+    }
+  for (const x of [8, 18, 36, 476, 494, 504]) {
+    c.fillStyle = "#ac7951";
+    c.fillRect(x, 0, 3, 512);
+  }
+});
+const carpet = new T.MeshLambertMaterial({ map: carpetMap });
+const architecture = new T.Group();
+const trimParts = [];
+const chain = [];
 const sign = new T.MeshBasicMaterial({
   map: texture((c) => {
-    c.fillStyle = "#110504";
+    c.fillStyle = "#160f0e";
     c.fillRect(0, 0, 512, 512);
-    c.fillStyle = "#ff321f";
-    c.font = "bold 189px Arial";
-    c.fillText("EXIT", 42, 320);
+    c.fillStyle = "#ffde98";
+    c.font = "80px Georgia";
+    c.textAlign = "center";
+    c.fillText("HOTEL", 256, 143);
+    c.font = "206px Georgia";
+    c.fillText("213", 256, 374);
+    c.fillRect(90, 428, 332, 4);
   }),
 });
+// The foyer wraps by two bays. Ground panels move independently when the pit opens.
+const deck = new T.Group();
+scene.add(deck);
+const floorTiles = [];
 for (let i = 0; i < 12; i++) {
-  const z = 16 - i * 9;
-  box(building, floor, 0, -2.1, z, 9, 0.2, 9);
-  box(building, metal, 0, 3.49, z, 9, 0.22, 9);
-  box(building, black, 0, 3.13, z, 8.8, 0.19, 0.32);
-  box(building, metal, 0, 3, z, 3, 0.19, 0.68);
-  for (const side of [-1, 1]) {
-    box(
-      building,
-      i % 3 ? white : red,
-      0,
-      2.89,
-      z + side * 0.18,
-      2.74,
-      0.044,
-      0.082,
-    );
-    box(building, wall, side * 4.5, 0.7, z, 0.36, 5.4, 9);
-    box(building, black, side * 4.25, -1.87, z, 0.14, 0.23, 9);
-    box(building, metal, side * 4.14, 0.03, z, 0.18, 4.1, 2.45);
-    const door = box(building, enamel, side * 4.01, 0, z, 0.14, 4, 2.22);
-    if (i % 3 === 1 && side === 1) {
-      door.rotation.y = -0.34;
-      door.position.x -= 0.36;
-    } else {
-      box(building, black, side * 3.925, 0.79, z, 0.06, 1.02, 1.29);
-      for (let k = -2; k <= 2; k++)
-        box(building, metal, side * 3.88, 0.79, z + k * 0.23, 0.06, 1, 0.035);
-      box(building, rust, side * 3.86, -0.22, z + 0.84, 0.22, 0.12, 0.33);
+  const z = 36 - i * 12;
+  for (let k = -2; k <= 2; k++) {
+    const tile = new T.Group();
+    const width = k === 0 ? 8 : k === 1 || k === -1 ? 6 : 10;
+    const x = k === 0 ? 0 : Math.sign(k) * (Math.abs(k) === 1 ? 7 : 15);
+    const slab = box(tile, stone, 0, -0.24, 0, width, 0.48, 12);
+    slab.receiveShadow = true;
+    if (k === 0) {
+      const runner = box(tile, carpet, 0, 0.005, 0, 7.92, 0.015, 12);
+      runner.receiveShadow = true;
     }
-    for (let j = 0; j < 3; j++)
+    tile.position.set(x, -2, z);
+    deck.add(tile);
+    floorTiles.push({ tile, x, z });
+  }
+  box(architecture, onyx, 0, 19, z, 40, 0.7, 12);
+  for (const side of [-1, 1]) {
+    const X = side * 9.2;
+    box(architecture, lacquer, side * 19, 8, z, 1, 22, 12);
+    box(architecture, nightGlass, side * 18.4, 9, z, 0.3, 14, 8);
+    for (let j = -3; j <= 3; j++)
+      box(architecture, black, side * 18.1, 9, z + j, 0.3, 14, 0.085);
+    for (const y of [4.8, 11.5, 17.5]) {
+      box(architecture, onyx, side * 14.3, y, z, 9, 0.67, 12);
+      box(architecture, brass, side * 9.78, y + 0.21, z, 0.16, 0.17, 12);
+      box(architecture, brass, side * 9.78, y + 1.27, z, 0.09, 0.1, 12);
+      for (let k = 0; k < 16; k++)
+        box(
+          architecture,
+          metal,
+          side * 9.8,
+          y + 0.72,
+          z - 6 + k * 0.75,
+          0.09,
+          1.12,
+          0.08,
+        );
+    }
+    const column = new T.CylinderGeometry(0.79, 1.08, 21, 16);
+    column.translate(X, 8.4, z);
+    trimParts.push(column);
+    for (const y of [-1.2, -0.87, 3.9, 4.4, 10.8, 11.2, 17.6, 18]) {
+      box(architecture, brass, X, y, z, 2.16, 0.17, 2.16);
+    }
+    box(architecture, onyx, X, -1.69, z, 2.55, 0.64, 2.55);
+    for (const y of [1.2, 7.6, 14.3]) {
+      box(architecture, brass, X - side * 1.05, y, z, 0.32, 2, 0.5);
+      box(architecture, bulb, X - side * 1.24, y, z, 0.18, 1.48, 0.28);
+      if (i < 8 && y < 10)
+        flare(hall, X - side * 1.4, y, z, 5.7, 0xff9e45, 0.93);
+    }
+    // Recessed brass elevator doors.
+    box(architecture, black, side * 14, 0.4, z - 4, 0.54, 5, 5.6);
+    for (const off of [-1.17, 1.17])
       box(
-        building,
-        j === 0 ? rust : metal,
-        side * (3.21 + j * 0.33),
-        2.81,
-        z,
-        0.21,
-        0.19,
-        9,
+        architecture,
+        brass,
+        side * 13.68,
+        0.17,
+        z - 4 + off,
+        0.18,
+        4.36,
+        2.27,
       );
-    box(building, black, side * 4.16, -0.41, z + 3, 0.19, 0.15, 3);
-    box(building, red, side * 4, 1.36, z + 1.55, 0.16, 0.28, 0.24);
-    flare(hall, side * 3.83, 1.35, z + 1.6, 2.9, 0xff230f, 0.88);
-    for (let j = 0; j < 3; j++) {
-      const x = side * (1.95 + j * 0.23);
-      hoses.push(
-        tendon(
-          [
-            [x, 3, z + 4.5],
-            [x + 0.3, 2.56, z],
-            [x - 0.33, 1.47 + j * 0.28, z - 1.72],
-            [x, 3, z - 4.5],
-          ],
-          [0.034, 0.03, 0.023, 0.026],
-          14,
-          4,
-        ),
-      );
+    box(architecture, bulb, side * 13.51, 2.6, z - 4, 0.15, 0.12, 0.38);
+    if (i % 6 === 2) {
+      box(architecture, sign, side * 6.95, 1.86, z, 1.76, 2.14, 0.28);
+      box(architecture, brass, side * 7.8, 3.04, z, 3.55, 0.09, 0.19);
     }
   }
-  if (i % 3 === 0) box(building, sign, 0, 2.4, z + 0.24, 1.5, 0.7, 0.12);
-  flare(hall, 0, 2.73, z, 7, i % 3 ? 0x86eeff : 0xff2713, 0.57);
+  if (i % 2 === 0) {
+    box(architecture, brass, 0, 13, z, 0.1, 12, 0.1);
+    for (let j = 0; j < 3; j++) {
+      const r = 1 + j * 0.9,
+        y = 5.85 + j * 0.85;
+      const hoop = new T.TorusGeometry(r, 0.075, 6, 36);
+      hoop.rotateX(Math.PI / 2);
+      hoop.translate(0, y, z);
+      chain.push(hoop);
+      for (let k = 0; k < 24; k++) {
+        const a = (k * Math.PI) / 12;
+        box(
+          architecture,
+          bulb,
+          Math.cos(a) * r,
+          y - 0.26,
+          z + Math.sin(a) * r,
+          0.085,
+          0.34 + 0.27 * (k % 2),
+          0.085,
+        );
+      }
+    }
+    flare(hall, 0, 6.1, z, 13, 0xffb154, 0.74);
+  }
 }
-batch(building);
-hall.add(building);
-wires(hall, hoses, black);
+batch(architecture);
+hall.add(architecture);
+wires(hall, trimParts, stone);
+wires(hall, chain, brass);
+const smooth = (value, a, b) => T.MathUtils.smoothstep(value, a, b);
+function lobby(t, run) {
+  deck.visible = run;
+  if (!run) return;
+  // The shaft opens directly beneath the runner while the last panels shear away.
+  const travel =
+    t < 0
+      ? Math.max(-6, t) * 1.15
+      : (Math.min(t, 27.55) - Math.min(3.15, Math.max(0, t - 11.14))) * 13;
+  deck.position.z = hall.position.z = ((travel % 24) + 24) % 24;
+  for (const { tile, x, z } of floorTiles) {
+    const depth = z + deck.position.z;
+    const distance = Math.hypot(x, depth + 4);
+    const collapse =
+      distance < 15
+        ? smooth(t, 27.35 + distance * 0.024, 28.72 + distance * 0.025)
+        : 0;
+    tile.position.set(
+      x + (x || depth > 0 ? Math.sign(x || 1) : -1) * collapse * 13,
+      -2 - collapse * (5 + distance * 0.55),
+      z,
+    );
+    tile.rotation.set(
+      collapse * (depth * 0.18 + 0.85),
+      0,
+      collapse * (x * 0.16 - 0.74),
+    );
+  }
+}
+
 const lamps = Array.from({ length: 4 }, () => {
   const lamp = new T.PointLight(0xb6f6ff, 28, 12);
   scene.add(lamp);
@@ -390,110 +457,158 @@ const rain = new T.LineSegments(
 );
 fall.add(rain);
 
-// Barbed root cages and the ward's suspended operating lights.
-function snare() {
-  const g = new T.Group(),
-    roots = [],
-    veins = [];
-  for (let i = 0; i < 16; i++) {
-    const a = i * 2.4,
-      x = Math.cos(a),
-      z = Math.sin(a);
-    const points = [
-      [x * 0.5, -2, z * 0.5],
-      [x * 0.98, -1, z * 0.8],
-      [x * 0.5, 0.22, z * 0.55],
-      [x, 1.6, z * 0.7],
-      [x * 0.84, 3.3, z * 0.62],
-    ];
-    roots.push(tendon(points, [0.16, 0.12, 0.19, 0.05, 0.01], 20, 6));
-    for (let j = 0; j < 4; j++) {
-      const [px, py, pz] = points[j];
-      roots.push(
-        tendon(
-          [
-            [px, py, pz],
-            [px * 1.12, py + 0.23, pz * 1.1],
-            [px * 1.5, py + 0.39, pz * 1.4],
-          ],
-          [0.087, 0.056, 0.002],
-          5,
-          5,
-        ),
-      );
-    }
-    if (i % 3 === 0)
-      veins.push(
-        tendon(
-          [
-            [x, -2, z],
-            [x * 0.43, -0.1, z * 0.6],
-            [x * 0.91, 1, z * 0.87],
-            [x * 0.63, 2.4, z],
-          ],
-          [0.01, 0.039, 0.027, 0.001],
-        ),
-      );
+const burgundy = new T.MeshPhongMaterial({
+  color: 0x842328,
+  specular: 0x5d281b,
+});
+const blueCase = new T.MeshPhongMaterial({
+  color: 0x324856,
+  specular: 0x36525b,
+});
+const tag = light(0xe8d19b);
+function luggage(parent, x, y, z, w, h, material) {
+  const suitcase = new T.Group();
+  const body = new T.Mesh(
+    new RoundedBoxGeometry(w, h, 0.68, 3, 0.095),
+    material,
+  );
+  body.castShadow = true;
+
+  for (const side of [-1, 1]) {
+    box(suitcase, onyx, side * w * 0.31, 0, 0, 0.075, h + 0.012, 0.705);
+    box(suitcase, brass, side * w * 0.31, h * 0.19, 0.369, 0.108, 0.105, 0.03);
+    box(
+      suitcase,
+      black,
+      side * w * 0.36,
+      -h / 2 - 0.037,
+      0,
+      0.095,
+      0.103,
+      0.15,
+    );
+    box(suitcase, brass, side * 0.16, h / 2 + 0.06, 0, 0.035, 0.13, 0.07);
   }
-  wires(g, roots, black);
-  wires(g, veins, red);
-  flare(g, 0, 0, 1.06, 5.1, 0xff1004, 1);
+  box(suitcase, black, 0, h / 2 + 0.127, 0, 0.37, 0.058, 0.095);
+  box(suitcase, tag, 0.14, h / 2 - 0.09, 0.36, 0.1, 0.216, 0.018).rotation.z =
+    0.38;
+  for (let j = -2; j <= 2; j++)
+    box(suitcase, material, j * w * 0.096, 0, 0.339, 0.028, h * 0.74, 0.025);
+  batch(suitcase);
+  suitcase.add(body);
+  suitcase.position.set(x, y, z);
+  parent.add(suitcase);
+  return suitcase;
+}
+function cart() {
+  const g = new T.Group(),
+    base = new T.Group();
+  box(base, burgundy, 0, -1.64, 0, 2.06, 0.19, 1.22);
+  box(base, brass, 0, -1.73, 0, 2.13, 0.072, 1.26);
+  const rails = [];
+  for (const s of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const wheel = new T.Mesh(
+        new T.CylinderGeometry(0.126, 0.126, 0.1, 12),
+        black,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(s * 0.84, -1.86, end * 0.44);
+      g.add(wheel);
+    }
+    rails.push(
+      tendon(
+        [
+          [-0.95, -1.66, s * 0.46],
+          [-0.95, 0.22, s * 0.46],
+          [-0.87, 0.85, s * 0.46],
+          [-0.45, 1.17, s * 0.46],
+          [0, 1.22, s * 0.46],
+          [0.45, 1.17, s * 0.46],
+          [0.87, 0.85, s * 0.46],
+          [0.95, 0.22, s * 0.46],
+          [0.95, -1.66, s * 0.46],
+        ],
+        [0.06, 0.06],
+        42,
+        8,
+      ),
+    );
+    box(base, brass, s * 0.94, -0.01, 0, 0.06, 0.06, 0.96);
+  }
+  box(base, brass, 0, 1.22, 0, 0.08, 0.08, 1.06);
+  box(base, brass, 0, 1.32, 0, 0.07, 0.29, 0.07);
+  const finial = new T.Mesh(new T.SphereGeometry(0.116, 12, 8), brass);
+  finial.position.y = 1.48;
+  g.add(finial);
+  wires(g, rails, brass);
+  batch(base);
+  g.add(base);
+  luggage(g, -0.41, -0.76, 0, 0.88, 1.42, burgundy);
+  luggage(g, 0.46, -0.88, 0.04, 0.74, 1.18, blueCase);
+  luggage(g, 0.05, 0.32, 0, 1.47, 0.48, lacquer).rotation.z = -0.14;
+  flare(g, 0, -1.43, 0.68, 3.2, 0xff3419, 0.85);
   return g;
 }
-const thorns = snare();
+const trolley = cart();
 const traps = [-1, 0, 1].map((lane) => {
-  const g = thorns.clone();
+  const g = trolley.clone();
   g.position.x = lane * 2.6;
   gate.add(g);
   return g;
 });
+const parked = trolley.clone();
+parked.position.set(-5.3, 0, -7);
+parked.rotation.y = 0.59;
+hall.add(parked);
+const lost = new T.Group();
+scene.add(lost);
+for (let i = 0; i < 8; i++) {
+  const s = luggage(lost, 0, 0, 0, 1.43, 1.93, i % 2 ? blueCase : burgundy);
+  s.scale.setScalar(1.32);
+}
 const fence = new T.Group();
 gate.add(fence);
-const veins = [];
-for (let j = 0; j < 14; j++) {
-  const y = -1.96 + j * 0.127;
-  veins.push(
+const ropes = [];
+const aqua = light(0x89fcff);
+for (const x of [-4.12, -1.34, 1.34, 4.12]) {
+  const post = new T.Mesh(
+    new T.CylinderGeometry(0.052, 0.068, 1.44, 12),
+    brass,
+  );
+  post.position.set(x, -1.26, 0);
+  const foot = new T.Mesh(new T.CylinderGeometry(0.13, 0.29, 0.073, 12), brass);
+  foot.position.set(x, -1.924, 0);
+  const top = new T.Mesh(new T.SphereGeometry(0.122, 14, 10), aqua);
+  top.position.set(x, -0.49, 0);
+  fence.add(post, foot, top);
+  flare(fence, x, -0.49, 0.1, 1.46, 0x6efcff);
+}
+for (const x of [-2.73, 0, 2.73]) {
+  ropes.push(
     tendon(
       [
-        [-6, y, 0],
-        [-2, y - 0.36 * Math.cos(j * 3.1), Math.sin(j) * 0.34],
-        [0, y + 0.23 * Math.sin(j), 0],
-        [3, y + 0.26 * Math.cos(j), 0],
-        [6, y - 0.3, 0],
+        [x - 1.36, -0.57, 0],
+        [x, -0.94, 0],
+        [x + 1.36, -0.57, 0],
       ],
-      [0.052, 0.102, 0.059, 0.106, 0.04],
-      19,
-      5,
+      [0.079, 0.079],
     ),
   );
 }
-for (let i = 0; i < 48; i++) {
-  const x = i / 5 - 4.8;
-  veins.push(
-    tendon(
-      [
-        [x, -1.84, -0.23],
-        [x + 0.12, -0.95, 0.17],
-        [x - 0.16, -0.18, -0.06],
-        [x + 0.12, 0.15 + 0.24 * Math.cos(i * 5), 0.06],
-      ],
-      [0.027, 0.066, 0.03, 0.001],
-      10,
-      4,
-    ),
-  );
-}
-wires(fence, veins, black);
-for (let i = -4; i <= 4; i++) {
-  box(fence, white, i, 0.1, 0, 0.89, 0.036, 0.075);
-  flare(fence, i, 0.12, 0.04, 1.98, 0x68eeff, 0.53);
-}
+wires(fence, ropes, aqua);
 const shard = new T.Group();
-const gem = new T.Mesh(new T.OctahedronGeometry(0.32), light(0xffefa6));
-gem.scale.y = 1.75;
-shard.add(gem);
-flare(shard, 0, 0, 0.14, 3.65, 0xffad35, 1.35);
+const gold = light(0xffce56);
+const bow = new T.Mesh(new T.TorusGeometry(0.242, 0.073, 8, 28), gold);
+bow.position.y = 0.31;
+shard.add(bow);
+box(shard, gold, 0, -0.209, 0, 0.115, 0.641, 0.12);
+box(shard, gold, 0.095, -0.33, 0, 0.19, 0.1, 0.12);
+box(shard, gold, 0.095, -0.485, 0, 0.19, 0.1, 0.12);
+shard.rotation.z = -0.61;
 gate.add(shard);
+flare(shard, 0, 0, 0.04, 2.68, 0xff9d21, 0.73);
+
 const monster = creature();
 scene.add(monster.root);
 const enemy = monster.root;
@@ -544,27 +659,67 @@ export function draw({
   blink,
   cover,
 }) {
-  const city = stage === 1,
+  const freefall = stage === 1,
     run = stage === 2,
     bed = stage === 3;
+  x += (lane * 2.6 - x) * (1 - Math.exp(-dt * 31));
   const wave = Math.sin(time * 1.3);
   const attack = scare > 0;
-  room.visible = !city && !run;
-  fall.visible = city;
+  room.visible = !freefall && !run;
+  const pit = run && t > 27.3;
+  const pitch = pit ? smooth(t, 27.52, 29.22) : 0;
+  const drop = pit ? Math.max(0, t - 28.05) : 0;
+  const opening = run && t < 0;
+  const turn = opening ? smooth(t, -1.14, 0) : 1;
+  fall.visible = freefall || pit;
+  fall.rotation.x = pit ? -Math.PI / 2 : 0;
+  fall.position.y = pit ? -2 : 0;
+  hall.rotation.y = 0;
+  lobby(t, run);
   hall.visible = run;
-  scene.fog = city ? blueFog : run ? darkFog : null;
-  scene.background = city ? blueFog.color : run ? darkFog.color : black.color;
-  gate.visible = (city || run) && distance > 0;
-  gate.position.z = -distance;
-  shard.rotation.y = t * 4;
+  scene.fog = freefall ? skyFog : run ? darkFog : null;
+  scene.background =
+    freefall || drop > 1.45 ? sky : run ? darkFog.color : black.color;
+  if (freefall && sky.image) {
+    const ratio = sky.image.width / sky.image.height;
+    sky.repeat.set(Math.min(1, aspect / ratio), Math.min(1, ratio / aspect));
+    sky.repeat.multiplyScalar(0.91 + 0.05 * Math.cos(0.45 * t));
+    sky.offset.set((1 - sky.repeat.x) / 2, (1 - sky.repeat.y) / 2);
+    scene.backgroundIntensity = 0.74 - 0.23 * smooth(t, 15, 23);
+  }
+  clouds.visible = freefall;
+  if (freefall)
+    clouds.children.forEach(
+      (cloud, i) => (cloud.position.z = ((t * 24 + i * 7.1) % 92) - 90),
+    );
+  gate.visible = (freefall || run) && distance > 0;
+  const back = portrait ? 8.7 : 6.55;
+  gate.position.z = -distance - back;
+  gate.position.y = freefall ? -0.85 : 0;
+  lost.visible = freefall;
+  if (freefall)
+    lost.children.forEach((bag, i) => {
+      const z = ((t * 19 + i * 12) % 75) - 72;
+      const side = i % 2 ? 1 : -1;
+      bag.position.set(side * (7 + (i % 3) * 2), Math.sin(i * 25) * 7, z);
+      bag.rotation.set(t * 1.6 + i, t * 0.91, i + t * 0.77);
+    });
+  shard.rotation.y = Math.sin(t * 4) * 0.8;
   shard.position.y = 0.24 * Math.sin(t * 4);
-  for (const trap of traps)
-    trap.rotation.y = 0.17 * Math.sin(t * 5 + trap.position.x);
-  const hallwayTime = run ? t - Math.min(3.15, Math.max(0, t - 11.14)) : 0;
-  hall.position.z = (hallwayTime * 16) % 27;
-  fall.position.z = (t * 21) % 40;
-  rain.position.z = (t * 21) % 8;
-  dust.position.z = room.visible ? 0 : (t * (city ? 21 : 16)) % 16;
+  for (const trap of traps) {
+    trap.rotation.set(
+      freefall ? t * 1.24 : 0,
+      0.17 * Math.sin(t * 5 + trap.position.x),
+      freefall ? 0.39 * Math.sin(t * 2) : 0,
+    );
+  }
+  fall.position.z = freefall ? 28 + t * 22 : 0;
+  shaft.visible = pit || (freefall && t < 0.45);
+  rain.position.z = freefall ? (t * 21) % 8 : 0;
+  dust.visible = !freefall;
+  dust.position.z = room.visible
+    ? 0
+    : Math.max(0, t * (freefall ? 21 : 16)) % 16;
   dust.position.y = Math.sin(time * 0.31);
   dust.material.size = room.visible ? 0.036 : 0.082;
   const panic = T.MathUtils.clamp((pulse - 90) / 85, 0, 1);
@@ -583,42 +738,71 @@ export function draw({
       bed ? 0.46 + wave * 0.11 : 1 + 0.07 * wave,
     );
   } else {
-    const bob = run && !cover ? 0.095 * Math.sin(t * 16) : 0.18 * wave;
-    camera.position.set(x, bob + leap + shake, 0);
+    const bob = run && !cover ? 0.035 * Math.sin(t * 12.6) : 0.04 * wave;
+    camera.position.set(0, 1.24 + bob + shake, 0);
     camera.rotation.set(
-      run ? -0.055 : 0,
-      x * 0.051,
-      (city ? 0.21 * Math.sin(t * 0.56) : 0.019 * Math.sin(8 * t)) +
-        shake +
-        (x - lane * 2.6) * 0.071,
+      -0.105,
+      0,
+      shake + (freefall ? 0.025 * wave : 0),
+      "YXZ",
     );
   }
+  hero.root.visible = ((run && !opening) || freefall) && !attack;
+  hero.shadow.visible = run && !opening && !pit;
+  hero.shadow.position.set(x, -1.97, -back);
+  const fly = freefall ? 1 : pitch;
+  const heroY = -1.97 + leap + fly * 0.32;
+  hero.root.position.set(x, heroY, -back);
+  hero.pose(t, fly, leap / 2.55, (lane * 2.6 - x) * 0.36, cover);
+  follow.visible = hero.root.visible;
+  follow.position.set(x + 1, 2, -back + 2);
+  follow.intensity = cover ? 3 : freefall ? 39 : 25;
+  if (opening) {
+    camera.position.set(0, 0.2 + 0.05 * wave, 0);
+    camera.rotation.set(
+      0.22 * (1 - smooth(t, -6, -2)),
+      Math.PI * (1 - turn),
+      -0.08 * Math.sin(Math.PI * turn),
+      "YXZ",
+    );
+  } else if (pit) {
+    camera.position.set(0, 1.24 * (1 - pitch) - 4 * drop * drop, 0);
+    hero.root.position.set(
+      x * (1 - pitch),
+      heroY * (1 - pitch) + camera.position.y * pitch - back * pitch,
+      -back * (1 - pitch) + 1.3 * pitch,
+    );
+    hero.root.rotation.x = (-pitch * Math.PI) / 2;
+    camera.rotation.set(
+      -0.105 * (1 - pitch) - (Math.PI / 2) * pitch,
+      0,
+      0.085 * Math.sin(pitch * Math.PI * 2),
+      "YXZ",
+    );
+  }
+  if (!pit) hero.root.rotation.x = 0;
   camera.zoom = 1 + breathing * 0.06 + rush * 0.16;
   camera.updateProjectionMatrix();
-  const redPhase = run && (t > 19 || Math.sin(t * 1.17) > 0.83);
+  const redPhase = run && (t > 19 || (t > 9 && t < 14.4));
   lamps.forEach((lamp, i) => {
     lamp.visible = run;
-    lamp.position.set(
-      0,
-      2.62,
-      7 + hall.position.z - 9 * (i + Math.floor(hall.position.z / 9)),
-    );
-    const emergency =
-      redPhase || (1 + i + Math.floor(hall.position.z / 9)) % 3 === 0;
-    lamp.color.setHex(emergency ? 0xff2410 : 0x95e8ff);
+    const side = i % 2 ? 1 : -1;
+    const z = (hall.position.z % 12) - 12 * Math.floor(i / 2);
+    lamp.position.set(side * 6.5, 1.8, z);
+    lamp.color.setHex(redPhase ? 0xff3521 : 0xffbd78);
     lamp.intensity = cover
       ? 1
-      : (emergency ? 33 : 20) * (1 + 0.07 * Math.sin(45 * t + i));
+      : (redPhase ? 72 : 98) * (1 + 0.045 * Math.sin(30 * t + i));
   });
-  glow.position.set(attack ? x : attackLane * 2.6, 0, 1 - distance);
-  glow.color.setHex(0xff190c);
+  glow.position.set(attack ? x : attackLane * 2.6, 0, 1 - distance - back);
+  glow.color.setHex(0xff4c28);
   glow.intensity = gate.visible && !fence.visible ? (hunting ? 7 : 42) : 0;
   const stalk = gate.visible && hunting;
-  enemy.visible = attack || cover || (bed && t > 1.53) || stalk;
+  enemy.visible = opening || attack || cover || (bed && t > 1.53) || stalk;
   if (attack) {
     const offset = 1 - scare;
     enemy.position.set(
-      camera.position.x + (city ? 0.17 : -0.16) * Math.sin(8 * offset),
+      camera.position.x + (freefall ? 0.17 : -0.16) * Math.sin(8 * offset),
       camera.position.y - 1.05,
       -1.29 -
         0.28 * Math.sin(13 * offset) -
@@ -626,13 +810,16 @@ export function draw({
         camera.position.z,
     );
     enemy.rotation.set(0, -camera.rotation.y, Math.sin(7 * offset) * 0.12);
-    if (city) {
+    if (freefall) {
       enemy.rotation.z = Math.PI * (1 - 0.28 * offset);
       enemy.position.y = camera.position.y + 1.12;
     } else if (run) {
       enemy.position.x += Math.cos(7 * offset) * 0.31;
       enemy.rotation.z = 0.42 * Math.cos(7 * offset);
     }
+  } else if (opening) {
+    enemy.position.set(0, 0, 19 - 15 * smooth(t, -3, -1));
+    enemy.rotation.set(0, Math.PI, 0);
   } else if (cover) {
     enemy.position.set(
       x + 1.25 * Math.sin((t - 11) * 3),
@@ -644,11 +831,11 @@ export function draw({
     enemy.position.set(0.25 + 0.19 * wave, -0.72, -5.1 + threat * 3.35);
     enemy.rotation.set(0, -0.08, 0);
   } else {
-    enemy.position.set(attackLane * 2.6, run ? 0.29 : -0.23, -distance);
+    enemy.position.set(attackLane * 2.6, run ? 0.29 : -0.23, -distance - back);
     enemy.rotation.set(
       0,
       (x - attackLane * 2.6) * 0.077,
-      city ? 0.33 * wave : 0,
+      freefall ? 0.33 * wave : 0,
     );
   }
   monster.haunt(
@@ -658,21 +845,22 @@ export function draw({
   );
   rim.visible = enemy.visible;
   rim.position.copy(enemy.position);
-  rim.position.z -= 1.34;
+  rim.position.z += opening ? 1.34 : -1.34;
   rim.position.y += 1.22;
   rim.color.setHex(bed ? 0x7bbfff : 0xff2010);
   rim.intensity = attack ? 22 : 68;
   key.visible = run || enemy.visible || gate.visible;
   key.position.set(x - 1.5, attack ? 1.02 : 2.3, 0.75);
   key.target.position.set(x, 0, -8);
-  key.intensity = run ? 57 : 42;
+  if (pit) key.target.position.set(0, -8, -2);
+  key.intensity = run ? 84 : 42;
   if (enemy.visible) {
     key.target.position.copy(enemy.position);
-    key.target.position.y += attack && city ? -1 : 1;
+    key.target.position.y += attack && freefall ? -1 : 1;
     key.intensity = attack ? 9 : bed ? 24 : 78;
   }
   spray.visible = burst > 0;
-  spray.position.set(x, 0, -2);
+  spray.position.set(x, 0, -back + 1);
   spray.material.opacity = burst;
   spray.scale.setScalar((1 - burst) * 6);
   if (stage === 0) renderer.render(scene, camera);
@@ -681,7 +869,7 @@ export function draw({
       scene,
       camera,
       time,
-      Math.min(1, rush + impact + panic * 0.33 + (city ? 0.29 : 0)),
+      Math.min(1, rush + impact + panic * 0.33 + (freefall ? 0.29 : 0)),
       impact + panic,
       blink,
     );
