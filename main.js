@@ -1,5 +1,5 @@
 import { draw, obstacle } from "./world.js";
-import { sound, tone, score } from "./audio.js";
+import { sound, tone, score, stinger, cue } from "./audio.js";
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia("(pointer:coarse)").matches;
 const tap = touch ? "Tap" : "Space";
@@ -10,11 +10,11 @@ const modes = ["Survival", "Endless", "Daily"];
 const day = new Date().toISOString().slice(0, 10);
 let memory = {};
 try {
-  memory = JSON.parse(localStorage.getItem("somnia-v1")) || {};
+  memory = JSON.parse(localStorage.getItem("somnia-v2")) || {};
 } catch {}
 function save() {
   try {
-    localStorage.setItem("somnia-v1", JSON.stringify(memory));
+    localStorage.setItem("somnia-v2", JSON.stringify(memory));
   } catch {}
 }
 let stage = 0,
@@ -47,6 +47,40 @@ let held = null,
   phase = 0,
   hits = 0;
 let points = 0;
+let fragments = 0,
+  shields = 0,
+  saved = 0,
+  burst = 0,
+  scare = 0,
+  blink = 0,
+  lastMove = -5;
+let cover = false,
+  coverTime = 0,
+  covered = false;
+let closeCalls = 0,
+  unexpected = false,
+  dying = false,
+  lastPress = -2;
+const speed = () => 1 + Math.min(0.36, round * 0.07);
+const dreamClock = () =>
+  stage === 3 ? 55 + Math.min(14.9, t * 0.75) : t + (stage === 2 ? 26 : 0);
+function attack() {
+  scare = 1;
+  stinger(stage);
+  if (touch) navigator.vibrate?.([50, 44, 80]);
+}
+function collect() {
+  fragments++;
+  burst = 1;
+  points += 250;
+  cue("shard", lane * 0.65);
+  if (fragments === 3) {
+    fragments = 0;
+    shields++;
+    msg("Second chance earned");
+  } else msg("Memory " + fragments + "/3 · +250");
+}
+
 let pointer = null,
   look = { x: 0, y: 0 };
 function key() {
@@ -124,7 +158,7 @@ function guide() {
     rows
       .map(([a, b]) => '<div class="row">' + a + "<span>" + b + "</span></div>")
       .join("") +
-      "<p>Avoid red crosses. React when the rings meet. Between obstacles, hold until you see Release. At 180 BPM you wake up.</p>",
+      "<p>Dodge red lanes. Jump on green. Three gold memories save you once at 180 BPM. A last-second dodge earns extra points.</p>",
     "Got it",
     () => {
       $("overlay").hidden = true;
@@ -161,8 +195,10 @@ function ui(active) {
   $("overlay").hidden = true;
 }
 function home() {
+  $("stage").classList.remove("sunrise");
   playing = paused = false;
   stage = 0;
+  scare = blink = burst = 0;
   lane = 0;
   impact = 0;
   breathing = 0;
@@ -189,12 +225,15 @@ function learn() {
   previous = lane;
 }
 function start() {
+  $("stage").classList.remove("sunrise");
   sound(!muted);
   seed = mode === 2 ? Number(day.replaceAll("-", "")) : Date.now() >>> 0;
   model = mode === 2 ? null : memory.model;
   model ??= Array.from({ length: 3 }, () => [0, 0, 0]);
   previous = 0;
   points = 0;
+  dying = false;
+  saved = closeCalls = fragments = shields = 0;
   hp = 72;
   success = attempts = streak = panic = run = round = 0;
   playing = true;
@@ -204,12 +243,17 @@ function start() {
 }
 $("start").onclick = start;
 function cut() {
-  $("flash").animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 340 });
+  $("flash").animate([{ opacity: 0.28 }, { opacity: 0 }], { duration: 340 });
   tone(145, 28, 1.4, 0.8);
 }
 function change(n) {
+  cover = covered = false;
+  coverTime = 0;
   stage = n;
   t = 0;
+  scare = blink = burst = 0;
+  unexpected = false;
+  lastMove = lastPress = -5;
   lane = 0;
   event = null;
   impact = jump = 0;
@@ -227,19 +271,36 @@ function change(n) {
   cut();
   if (n > 1)
     for (let i = 0; i < 3; i++) tone(183, 52, 0.25, 0.6, 0.4 + i * 0.35);
-  const count = n === 1 ? 7 : 8;
-  const gap = n === 1 ? 3.15 : 3.05;
-  events = Array.from({ length: count }, (_, i) => ({
-    at: 5 + i * gap,
-    jump: i === 2 || i === 5 || (i > 2 && random() < 0.24),
-    index: i,
+  const beats =
+    n === 1
+      ? [4.4, 6.7, 9, 11.3, 13.4, 15.5, 17.35, 19, 20.8, 22.9]
+      : [3.5, 5.8, 7.8, 9.45, 11, 16.85, 18.45, 20.35, 22, 23.55, 25.1, 26.95];
+  const jumpBeat = random() < 0.5 ? 5 : 6;
+  events = beats.map((at, index) => ({
+    at,
+    index,
+    jump: index === 2 || index === jumpBeat || index === 9,
+    hunt: index === 3 || index === 7 || index === 11,
+    window:
+      index === 0
+        ? 2.55
+        : n === 2 && index === 5
+          ? 1.69
+          : Math.min(2.22, at - beats[index - 1] - 0.06),
   }));
+  if (n === 3) {
+    $("chapter").textContent = "6:00 AM";
+    $("level").textContent = "Dawn";
+  }
 }
 function finish(win) {
   playing = false;
-  sound(false);
+  if (win) {
+    cue("dawn");
+    $("stage").classList.add("sunrise");
+  }
   if (win) run = 70;
-  else if (mode !== 1) run = Math.min(run, 69.99);
+  else if (mode !== 1) run = dreamClock();
   const best = memory[key()] || 0;
   const scoreKey = key() + "score";
   const record =
@@ -258,10 +319,10 @@ function finish(win) {
   ];
   const line =
     mode === 2
-      ? "Today’s route stays the same."
+      ? "Try today’s route again. A late dodge adds 300 points."
       : totals.some(Boolean)
         ? "The Witness expects you in the " + favorite + " lane."
-        : "Dodge the red crosses to survive longer.";
+        : "Watch the red lanes. Dodge before impact.";
   const remaining = 227 - Math.floor((227 * run) / 70);
   const summary = win
     ? "You slept until dawn."
@@ -282,8 +343,12 @@ function finish(win) {
       attempts +
       '</span></div><div class="row">Peak pulse<span>' +
       Math.ceil(panic) +
-      " BPM</span></div><p>" +
-      line +
+      " BPM</span></div><div class='row'>Close calls<span>" +
+      closeCalls +
+      "</span></div><p>" +
+      (win && closeCalls === 0
+        ? "Dodge in the last 0.32 seconds for +300 each."
+        : line) +
       "</p>",
     "Fall asleep again",
     start,
@@ -302,7 +367,9 @@ function harm(amount) {
   hp += amount;
   impact = 1;
   streak = 0;
-  tone(165, 26, 0.65, 0.5, 0, "sawtooth");
+  cue("miss", lane * 0.72);
+  if ((event?.hunt || (stage === 3 && hp >= 130)) && !scare) attack();
+
   msg("+" + amount + " BPM");
   if (touch) navigator.vibrate?.(40);
 }
@@ -324,14 +391,19 @@ function target(scale, label, ready) {
   $("target").style.background = ready ? "#136449bd" : "#02101d91";
 }
 function move(direction) {
-  if (stage === 3) return;
-  lane = Math.max(-1, Math.min(1, lane + direction));
-  tone(99, 61, 0.12, 0.15);
+  if (stage === 3 || cover) return;
+  const to = Math.max(-1, Math.min(1, lane + direction));
+  if (to === lane) return;
+  if (event?.blocked.includes(lane)) lastMove = t;
+  lane = to;
+  cue("move", direction * 0.78);
 }
 function press() {
-  if (held !== null) return;
+  if (held !== null || time - lastPress < 0.19) return;
+  lastPress = time;
+  if (stage === 3 && t < 3.75) return;
   if (stage === 3 && hits < 3) {
-    if (phase >= 1.05 && phase <= 1.95) {
+    if (phase >= 1.05 && phase <= 1.73) {
       attempts++;
       clear();
       hits++;
@@ -351,15 +423,24 @@ function press() {
   }
   if (event?.jump && !event.done) {
     event.done = true;
-    jump = 0.85;
+    jump = Math.min(0.9, event.at - t + 0.36);
     clear();
     attempts++;
-    tone(80, 350, 0.38);
+    cue("move");
+    if (event.at - t < 0.32) {
+      points += 180;
+      msg("Perfect · +180");
+    }
     return;
   }
   held = time;
 }
 function release() {
+  if (cover) {
+    held = null;
+    breathing = 0;
+    return;
+  }
   if (held === null) return;
   const duration = time - held;
   held = null;
@@ -367,7 +448,8 @@ function release() {
   if (duration < 0.25) return;
   if (duration >= 0.85 && duration <= 2.15 && (stage === 3 || recovery <= 0)) {
     hp = Math.max(60, hp - 15);
-    recovery = 4;
+    recovery = 3.3;
+    cue("breath");
     tone(380, 196, 0.8, 0.25);
     msg("Steady · −15 BPM");
     if (stage === 3 && hits >= 3) {
@@ -391,7 +473,7 @@ function cancelInput() {
   breathing = 0;
 }
 function active() {
-  return playing && !paused;
+  return playing && !paused && !dying;
 }
 addEventListener("keydown", (e) => {
   if (e.repeat) return;
@@ -433,6 +515,7 @@ addEventListener("pointermove", (e) => {
   if (Math.abs(dx) > 24 && stage !== 3) {
     pointer.used = true;
     held = null;
+    breathing = 0;
     move(Math.sign(dx));
   }
 });
@@ -445,102 +528,191 @@ addEventListener("pointerup", (e) => {
   pointer = null;
 });
 addEventListener("pointercancel", cancelInput);
-function travel() {
-  if (t >= (stage === 1 ? 26 : 29)) {
+function spawn() {
+  event = events.shift();
+  const blocked = [];
+  if (!event.jump) {
+    const prediction = predict();
+    const first = event.index === 0 ? 0 : prediction;
+    blocked.push(first);
+    if (event.index > 2 && !event.hunt && random() < 0.63)
+      blocked.push(first === 0 ? (random() < 0.5 ? -1 : 1) : 0);
+    if (blocked.length === 1 && !event.hunt) {
+      const safe = [-1, 0, 1].filter((i) => i !== first);
+      event.relic = safe[Math.floor(random() * 2)];
+    }
+    if (event.hunt) cue("warning", first * 0.87);
+  }
+  event.blocked = blocked;
+  obstacle(blocked, event.jump, event.relic, event.hunt);
+}
+function resolve() {
+  if (!event.done) {
+    attempts++;
+    if (event.jump || event.blocked.includes(lane)) harm(event.hunt ? 35 : 24);
+    else {
+      clear();
+      learn();
+      if (event.relic === lane) collect();
+      if (t - lastMove < 0.32) {
+        points += 300;
+        closeCalls++;
+        msg("Close call · +300");
+        burst = 1;
+      } else if (event.hunt) msg("Escaped the Witness");
+    }
+  }
+  event = null;
+}
+function lanes() {
+  const html = [-1, 0, 1]
+    .map((n) => {
+      const state = event?.blocked.includes(n)
+        ? "danger"
+        : event?.relic === n
+          ? "gold"
+          : "";
+      return '<em class="' + state + (lane === n ? " you" : "") + '"></em>';
+    })
+    .join("");
+  if ($("lanes").innerHTML !== html) $("lanes").innerHTML = html;
+}
+function blackout(step) {
+  if (!cover) {
+    cover = true;
+    cue("warning", -0.8);
+    cancelInput();
+    msg("It hears you");
+  }
+  const progress = ramp(t, 11.14, 14.85);
+  if (held !== null || (pointer && !pointer.used)) coverTime += step;
+  else if (!covered) coverTime = 0;
+  covered = coverTime >= 1.05;
+  blink = covered ? 0.94 : ramp(coverTime, 0, 1.05) * 0.9;
+  $("target").hidden = covered;
+  if (!covered)
+    target(1.72 - 0.72 * coverTime, touch ? "Hold" : "Space", false);
+  hint(covered ? "Stay silent" : hold + " to hide");
+  if (progress >= 0.83) {
+    attempts++;
+    if (covered) {
+      clear();
+      hp = Math.max(60, hp - 10);
+      msg("Unseen · −14 BPM");
+      cue("breath");
+    } else {
+      harm(35);
+      attack();
+    }
+    cancelInput();
+    blink = 0;
+    cover = false;
+    unexpected = true;
+    hint("");
+    $("target").hidden = true;
+  }
+}
+function travel(step) {
+  const fall = stage === 1;
+  const end = fall ? 26 : 29;
+  if (t >= end) {
     change(stage + 1);
     return;
   }
-  if (!event && events.length && events[0].at - t < 2.68) {
-    event = events.shift();
-    const blocked = [];
-    if (!event.jump) {
-      let predicted = predict();
-      if (event.index === 0) predicted = 0;
-      blocked.push(predicted);
-      if (event.index > 2 && random() < 0.55)
-        blocked.push(predicted === 0 ? (random() < 0.5 ? -1 : 1) : 0);
-    }
-    event.blocked = blocked;
-    obstacle(blocked, event.jump);
+  if (fall && t >= 24.36 && !unexpected) {
+    unexpected = true;
+    attack();
   }
+  if (!fall && !unexpected && t >= 11.14) {
+    blackout(step);
+    return;
+  }
+  if (!event && events.length && events[0].at - t <= events[0].window) spawn();
   $("target").hidden = true;
   let instruction = "";
   if (event) {
     const left = event.at - t;
     if (event.jump && !event.done) {
-      target(1 + Math.max(0, left - 0.5) * 0.74, tap, left <= 0.75);
-      instruction = left <= 0.75 ? tap + " now" : "When the rings meet";
-    } else if (event.blocked.includes(lane)) {
-      const direction =
-        lane === 1 || (event.blocked.includes(1) && lane === 0)
-          ? "←"
-          : lane === -1 || event.blocked.includes(-1)
-            ? "→"
-            : "←  →";
-      instruction = dodge + "  " + direction;
-    } else if (!event.jump)
-      instruction =
-        recovery <= 0 && left > 1.15 ? hold + " to breathe" : "Stay here";
-    if (left <= 0) {
-      if (!event.done) {
-        attempts++;
-        if (event.jump || event.blocked.includes(lane)) harm(26);
-        else {
-          clear();
-          learn();
-        }
-      }
-      event = null;
+      target(1 + Math.max(0, left - 0.65) * 0.78, tap, left <= 0.75);
+      instruction = left <= 0.75 ? tap + " now" : "Jump on green";
+    } else if (!event.jump) {
+      if (event.index === 0 && fall)
+        instruction = touch ? "Swipe away from red" : "A / D   ·   Dodge red";
+      else if (event.hunt) instruction = "Evade the Witness";
+      else if (
+        event.relic != null &&
+        fragments === 0 &&
+        shields === 0 &&
+        saved === 0
+      )
+        instruction = "Three gold memories save you";
+      else if (
+        !event.blocked.includes(lane) &&
+        recovery <= 0 &&
+        left > 1.12 &&
+        hp > 98
+      )
+        instruction = hold + " to breathe";
     }
+    if (left <= 0) resolve();
   }
-  const lanes = [-1, 0, 1]
-    .map(
-      (n) =>
-        '<em class="' +
-        (event?.blocked.includes(n) ? "danger " : "") +
-        (lane === n ? "you" : "") +
-        '"></em>',
-    )
-    .join("");
-  if ($("lanes").innerHTML !== lanes) $("lanes").innerHTML = lanes;
-  if (!instruction && t > 1.65 && recovery <= 0 && (!event || event.done))
-    instruction = hold + " to breathe";
+  if (!fall && t > 27.35) instruction = "Close your eyes";
+  if (fall && t > 23.45) instruction = "";
+  blink = ramp(t, end - 0.43, end);
+  lanes();
   hint(instruction);
 }
+function ramp(value, start, end) {
+  return Math.max(0, Math.min(1, (value - start) / (end - start)));
+}
 function paralysis(dt) {
-  threat = Math.min(1, t / 20);
+  if (t < 2.65) {
+    blink = ramp(t, 1.03, 1.4) * (1 - ramp(t, 1.47, 1.62));
+    if (t > 1.53 && !unexpected) {
+      unexpected = true;
+      $("chapter").style.opacity = 0;
+      attack();
+    }
+    return;
+  }
+  $("chapter").textContent = titles[3];
+  $("chapter").style.opacity = t < 3.85 ? 1 : 0;
+  threat = Math.min(1, 0.18 + (t - 2.65) / 16 + impact * 0.32);
   if (t >= 20) {
     hp = 180;
     return;
   }
-  if (t < 1.8) return;
+  if (t < 3.75) return;
   if (hits < 3) {
     phase += dt;
-    if (phase > 1.95) {
+    if (phase > 1.73) {
       phase = 0;
       harm(12);
       attempts++;
     }
-    target(Math.max(0.65, 2.25 - phase * 0.93), tap, phase >= 1.05);
+    target(Math.max(0.69, 2.25 - phase * 1.14), tap, phase >= 1.05);
     hint("Break free · " + hits + "/3 · " + tap + " on green");
   } else {
     $("target").hidden = true;
     hint(hold + " to breathe · " + (hits - 3) + "/2");
+    blink = breathing * 0.86;
   }
 }
 function update(dt) {
-  const pace = 1 + Math.min(0.45, round * 0.08);
-  const step = dt * pace;
+  if (dying) {
+    if (scare <= 0.08) finish(false);
+    return;
+  }
+  const step = dt * speed();
   t += step;
   run += dt;
-  hp += step * (stage === 3 ? 1.85 : 1.22);
+  hp += step * (stage === 3 ? 1.42 : 1.82);
   if (t > 1.6) $("chapter").style.opacity = 0;
-  $("level").textContent = titles[stage] + " · " + points + " pts";
   if (time > noticeUntil) $("notice").textContent = "";
   recovery -= dt;
   if (stage === 3) paralysis(step);
-  else travel();
-  if (held !== null && time - held > 0.22) {
+  else travel(step);
+  if (!cover && held !== null && time - held > 0.22) {
     const d = time - held;
     breathing = Math.min(1, d);
     if (stage !== 3 && recovery > 0) hint("Catch your breath");
@@ -553,18 +725,41 @@ function update(dt) {
       hint(d > 2.15 ? "Try again" : d >= 0.85 ? "Release now" : "Slow breath");
     }
   }
+  const dawn = stage === 3 && t < 1.53;
   panic = Math.max(panic, hp);
-  $("clock").textContent = displayTime(
-    stage === 3 ? 55 + Math.min(14.9, t * 0.75) : t + (stage === 2 ? 26 : 0),
-  );
+  $("clock").textContent = dawn ? "6:00 AM" : displayTime(dreamClock());
+  $("level").textContent = dawn
+    ? "Dawn"
+    : titles[stage] + " · " + points + " pts";
   $("bpm").textContent = Math.ceil(hp);
+  $("pulse").style.setProperty("--beat", 60 / hp + "s");
+  $("stash").textContent =
+    (shields ? "✦ " + shields + "   " : "") +
+    "◆".repeat(fragments) +
+    "◇".repeat(3 - fragments);
+  $("chain").textContent = streak >= 2 ? streak + " clean" : "";
   $("panic").style.opacity = Math.min(
-    0.9,
-    impact +
-      Math.max(0, (hp - 105) / 110) *
+    0.75,
+    impact * 0.63 +
+      Math.max(0, (hp - 110) / 145) *
         (0.7 + 0.25 * Math.sin(time * hp * 0.105)),
   );
-  if (hp >= 180) finish(false);
+  if (hp >= 180 && shields && !(stage === 3 && t >= 20)) {
+    shields--;
+    saved++;
+    hp = 129;
+    burst = 1;
+    cue("shard");
+    msg("Memory burned · 129 BPM");
+  }
+  if (hp >= 180) {
+    dying = true;
+    blink = 0;
+    cancelInput();
+    $("target").hidden = true;
+    hint("");
+    if (scare < 0.5) attack();
+  }
 }
 let last = performance.now();
 function frame(now) {
@@ -572,25 +767,37 @@ function frame(now) {
   last = now;
   if (!paused) {
     time += dt;
-    if (pointer && !pointer.used && held === null && pointer.isTouch) {
-      if (
-        time - pointer.down > 0.19 &&
-        !(stage === 3 && hits < 3) &&
-        !event?.jump
-      )
-        held = pointer.down;
-    }
+    if (
+      pointer &&
+      !pointer.used &&
+      held === null &&
+      pointer.isTouch &&
+      time - pointer.down > 0.19 &&
+      !(stage === 3 && hits < 3) &&
+      !event?.jump
+    )
+      held = pointer.down;
     if (playing) update(dt);
-    impact = Math.max(0, impact - dt * 2);
-    jump = Math.max(0, jump - dt);
-    score(stage, hp, !playing);
+    impact = Math.max(0, impact - dt * 2.25);
+    jump = Math.max(0, jump - dt * speed());
+    scare = Math.max(0, scare - dt * 1.36);
+    burst = Math.max(0, burst - dt * 1.7);
+    const silence =
+      cover || (stage === 1 && t > 23.3) || (stage === 3 && t < 2.7);
+    score(stage, hp, !playing, breathing, silence);
     draw({
       stage,
       t,
       time,
       lane,
+      dt,
+      scare,
+      burst,
+      pulse: hp,
+      blink,
+      cover,
       distance: event ? (event.at - t) * (stage === 1 ? 21 : 16) : -1,
-      leap: Math.sin((jump / 0.85) * Math.PI) * 1.4,
+      leap: Math.sin((jump / 0.9) * Math.PI) * 1.34,
       impact,
       threat,
       breathing,
