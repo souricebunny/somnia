@@ -1,8 +1,7 @@
-# SOMNIA
+# [Play SOMNIA](https://somnia-ruhiii.pages.dev/)
 
 A first-person nightmare game built with Three.js and Web Audio. Dodge falling hazards, outrun the Witness and break free of sleep paralysis before your simulated pulse reaches 180 BPM.
 
-[Play in the browser](https://souricebunny.github.io/somnia/)
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
